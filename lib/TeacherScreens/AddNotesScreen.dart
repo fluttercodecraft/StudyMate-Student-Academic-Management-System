@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
+import 'package:study_mate/core/services/supabase_auth_compat.dart';
+import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:study_mate/common/AcadmicOption.dart';
 

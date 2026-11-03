@@ -1,8 +1,8 @@
-import 'package:firebase_database/firebase_database.dart';
+import 'package:study_mate/core/services/supabase_database.dart';
 
 class CourseService {
-  final DatabaseReference _coursesRef =
-  FirebaseDatabase.instance.ref('courses');
+  final SupabaseDatabaseRef _coursesRef =
+      SupabaseDatabase.instance.ref('courses');
 
   // Add a new course
   Future<void> addCourse({
@@ -30,7 +30,7 @@ class CourseService {
   }
 
   // Get all courses
-  Stream<DatabaseEvent> getCourses() {
+  Stream<SupabaseDatabaseEvent> getCourses() {
     return _coursesRef.onValue;
   }
 

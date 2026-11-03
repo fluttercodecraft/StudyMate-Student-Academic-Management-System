@@ -1,4 +1,4 @@
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:flutter/material.dart';
 import 'package:study_mate/Services/courseServices.dart';
 

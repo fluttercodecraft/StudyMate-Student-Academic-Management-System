@@ -45,7 +45,8 @@ BEGIN
         semester,
         section,
         subject,
-        profile_image_url
+        profile_image_url,
+        "profileImageUrl"
     )
     VALUES (
         NEW.id,
@@ -56,12 +57,14 @@ BEGIN
         NEW.raw_user_meta_data->>'semester',
         NEW.raw_user_meta_data->>'section',
         NEW.raw_user_meta_data->>'subject',
+        NEW.raw_user_meta_data->>'profile_image_url',
         NEW.raw_user_meta_data->>'profile_image_url'
     )
     ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
         email = EXCLUDED.email,
-        updated_at = NOW();
+        updated_at = NOW(),
+        "updatedAt" = NOW();
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
@@ -71,7 +74,7 @@ CREATE TRIGGER on_auth_user_created
 AFTER INSERT ON auth.users
 FOR EACH ROW EXECUTE FUNCTION public.handle_new_user();
 
--- Enable Realtime publication for tables so Flutter can receive real-time streams
+-- Enable Realtime publication safely
 DO $$
 BEGIN
     IF NOT EXISTS (
@@ -81,13 +84,20 @@ BEGIN
     END IF;
 END $$;
 
-ALTER PUBLICATION supabase_realtime ADD TABLE public.profiles;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.courses;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.classes;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.assignments;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.attendance;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.marks;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.notes;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.quizzes;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.quiz_results;
-ALTER PUBLICATION supabase_realtime ADD TABLE public.notifications;
+DO $$
+DECLARE
+    tbl text;
+    tables text[] := ARRAY[
+        'profiles', 'courses', 'classes', 'assignments', 'assignment_submissions',
+        'attendance', 'marks', 'notes', 'quizzes', 'quiz_results', 'notifications', 'enrollments'
+    ];
+BEGIN
+    FOREACH tbl IN ARRAY tables LOOP
+        BEGIN
+            EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', tbl);
+        EXCEPTION 
+            WHEN duplicate_object THEN NULL;
+            WHEN others THEN NULL;
+        END;
+    END LOOP;
+END $$;

@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
+import 'package:study_mate/core/services/supabase_auth_compat.dart';
+import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:study_mate/common/AcadmicOption.dart';
 

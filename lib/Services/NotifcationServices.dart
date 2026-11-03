@@ -1,38 +1,30 @@
-
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_database/firebase_database.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-
-@pragma('vm:entry-point')
-Future<void> firebaseMessagingBackgroundHandler(
-    RemoteMessage message,
-    ) async {
-  // Firebase handles displaying notification messages in the background.
-  // Do not send notifications from this handler.
-}
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
 
 class NotificationService {
   NotificationService._();
 
   static final FlutterLocalNotificationsPlugin _localNotifications =
-  FlutterLocalNotificationsPlugin();
+      FlutterLocalNotificationsPlugin();
 
   static const AndroidNotificationChannel _channel =
-  AndroidNotificationChannel(
+      AndroidNotificationChannel(
     'studymate_notifications',
     'StudyMate Notifications',
     description: 'Assignment and academic updates',
     importance: Importance.max,
   );
 
+  static StreamSubscription? _realtimeSubscription;
+
   static Future<void> initialize() async {
     if (kIsWeb) return;
 
     const androidSettings =
-    AndroidInitializationSettings('@mipmap/ic_launcher');
-
+        AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosSettings = DarwinInitializationSettings();
 
     const settings = InitializationSettings(
@@ -40,89 +32,77 @@ class NotificationService {
       iOS: iosSettings,
     );
 
-    await _localNotifications.initialize(
-      settings: settings,
-    );
+    await _localNotifications.initialize(settings: settings);
+
     final androidPlugin = _localNotifications
         .resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
-
+            AndroidFlutterLocalNotificationsPlugin>();
     await androidPlugin?.createNotificationChannel(_channel);
 
-    FirebaseMessaging.onBackgroundMessage(
-      firebaseMessagingBackgroundHandler,
-    );
-
-    await FirebaseMessaging.instance.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
-      final notification = message.notification;
-
-      if (notification == null) return;
-
-      await _localNotifications.show(
-        id: notification.hashCode,
-        title: notification.title ?? 'StudyMate Update',
-        body: notification.body ?? 'You have a new academic update.',
-        notificationDetails: NotificationDetails(
-          android: AndroidNotificationDetails(
-            _channel.id,
-            _channel.name,
-            channelDescription: _channel.description,
-            importance: Importance.max,
-            priority: Priority.high,
-            icon: '@mipmap/ic_launcher',
-          ),
-          iOS: const DarwinNotificationDetails(),
-        ),
-      );
-    });
-
-    // Save the token after login, and whenever the user changes.
-    FirebaseAuth.instance.authStateChanges().listen((user) async {
+    // Listen to Supabase auth state to listen to in-app real-time notifications
+    SupabaseService.client.auth.onAuthStateChange.listen((event) {
+      final user = event.session?.user;
       if (user != null) {
-        await _saveToken(user.uid);
+        _subscribeToUserNotifications(user.id);
+      } else {
+        _realtimeSubscription?.cancel();
       }
     });
 
-    // Update the database when Firebase refreshes the phone token.
-    FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
-      final user = FirebaseAuth.instance.currentUser;
-
-      if (user != null) {
-        await _saveToken(user.uid, token);
-      }
-    });
-
-    // Also request a token for a user who is already logged in.
-    final user = FirebaseAuth.instance.currentUser;
-
-    if (user != null) {
-      await _saveToken(user.uid);
+    final currentUser = SupabaseService.client.auth.currentUser;
+    if (currentUser != null) {
+      _subscribeToUserNotifications(currentUser.id);
     }
   }
 
-  static Future<void> _saveToken(
-      String uid, [
-        String? refreshedToken,
-      ]) async {
+  /// Subscribes to real-time notification records inserted for this user
+  static void _subscribeToUserNotifications(String uid) {
+    _realtimeSubscription?.cancel();
+
     try {
-      final token =
-          refreshedToken ?? await FirebaseMessaging.instance.getToken();
-
-      if (token == null || token.isEmpty) return;
-
-      await FirebaseDatabase.instance
-          .ref('users/$uid/fcmToken')
-          .set(token);
-
-      debugPrint('StudyMate FCM token saved for user: $uid');
+      _realtimeSubscription = SupabaseService.client
+          .from('notifications')
+          .stream(primaryKey: ['id'])
+          .listen((rows) {
+            for (final row in rows) {
+              final targetUser = row['userId'] ?? row['user_id'];
+              final isRead = row['isRead'] ?? row['is_read'] ?? false;
+              if (targetUser == uid && !isRead) {
+                _showNotification(
+                  id: row['id'].hashCode,
+                  title: row['title'] ?? 'StudyMate Update',
+                  body: row['message'] ?? 'You have a new academic update.',
+                );
+              }
+            }
+          }, onError: (err) {
+            debugPrint('Error listening to notifications: $err');
+          });
     } catch (e) {
-      debugPrint('Could not save StudyMate FCM token: $e');
+      debugPrint('Could not subscribe to notifications: $e');
     }
+  }
+
+  static Future<void> _showNotification({
+    required int id,
+    required String title,
+    required String body,
+  }) async {
+    await _localNotifications.show(
+      id,
+      title,
+      body,
+      NotificationDetails(
+        android: AndroidNotificationDetails(
+          _channel.id,
+          _channel.name,
+          channelDescription: _channel.description,
+          importance: Importance.max,
+          priority: Priority.high,
+          icon: '@mipmap/ic_launcher',
+        ),
+        iOS: const DarwinNotificationDetails(),
+      ),
+    );
   }
 }

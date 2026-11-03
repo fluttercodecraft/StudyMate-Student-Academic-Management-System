@@ -1,5 +1,5 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:study_mate/core/services/supabase_auth_compat.dart';
+import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
 
 class CreateCourse extends StatefulWidget {
@@ -22,7 +22,7 @@ class _CreateCourseState extends State<CreateCourse> {
   TextEditingController();
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final SupabaseDatabase _db = SupabaseDatabase.instance;
 
   String? _selectedDepartment;
   String? _selectedSemester;
@@ -86,8 +86,7 @@ class _CreateCourseState extends State<CreateCourse> {
       String teacherName = user.displayName ?? 'Teacher';
 
       // Try to get the teacher's name from Firestore
-      final userDocument =
-      await _firestore.collection('users').doc(user.uid).get();
+      final userDocument = await _db.ref('users/${user.uid}').get();
 
       if (userDocument.exists) {
         final data = userDocument.data();
@@ -98,8 +97,7 @@ class _CreateCourseState extends State<CreateCourse> {
       }
 
       // Create a new course document
-      final DocumentReference courseReference =
-      _firestore.collection('courses').doc();
+      final courseReference = _db.ref('courses').push();
 
       await courseReference.set({
         'courseId': courseReference.id,

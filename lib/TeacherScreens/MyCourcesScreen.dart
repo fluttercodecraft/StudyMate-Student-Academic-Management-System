@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_database/firebase_database.dart';
+import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/Services/courseServices.dart';
 
 class MyCoursesScreen extends StatefulWidget {
