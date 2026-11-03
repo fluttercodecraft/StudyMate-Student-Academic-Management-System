@@ -65,7 +65,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
 
     return Scaffold(
       backgroundColor: background,
@@ -78,7 +78,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
                 'Your session has expired.')
                 : StreamBuilder<DatabaseEvent>(
               stream:
-              FirebaseDatabase.instance.ref('assignments').onValue,
+              SupabaseDatabase.instance.ref('assignments').onValue,
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _stateView(Icons.error_outline_rounded,

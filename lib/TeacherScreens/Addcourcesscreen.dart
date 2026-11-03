@@ -39,7 +39,7 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
       return;
     }
 
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
 
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -286,7 +286,7 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
 
               const Center(
                 child: Text(
-                  'The course will be saved to Firebase.',
+                  'The course will be saved to Supabase.',
                   style: TextStyle(
                     color: Colors.grey,
                     fontSize: 12,

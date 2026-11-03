@@ -31,7 +31,7 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
 
     return Scaffold(
       backgroundColor: paper,
@@ -53,7 +53,7 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
             child: user == null
                 ? const Center(child: Text('Please log in again.'))
                 : StreamBuilder<DatabaseEvent>(
-              stream: FirebaseDatabase.instance.ref('classes').onValue,
+              stream: SupabaseDatabase.instance.ref('classes').onValue,
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _state(Icons.error_outline_rounded,
@@ -291,7 +291,7 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
     );
 
     if (ok == true) {
-      await FirebaseDatabase.instance.ref('classes/$id').remove();
+      await SupabaseDatabase.instance.ref('classes/$id').remove();
     }
   }
 

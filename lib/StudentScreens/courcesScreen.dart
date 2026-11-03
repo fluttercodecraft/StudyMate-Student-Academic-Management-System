@@ -17,7 +17,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
   static const Color textGrey = Color(0xFF6B7280);
 
   final DatabaseReference _coursesRef =
-  FirebaseDatabase.instance.ref('courses');
+  SupabaseDatabase.instance.ref('courses');
 
   String _query = '';
 

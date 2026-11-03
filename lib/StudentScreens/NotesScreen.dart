@@ -59,7 +59,7 @@ class _NotesScreenState extends State<NotesScreen> {
 
     try {
       final snap =
-      await FirebaseDatabase.instance.ref('noteFiles/$id/data').get();
+      await SupabaseDatabase.instance.ref('noteFiles/$id/data').get();
       final b64 = snap.value?.toString();
       if (b64 == null || b64.isEmpty) {
         _snack('This file is no longer available.');
@@ -153,7 +153,7 @@ class _NotesScreenState extends State<NotesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
 
     return Scaffold(
       backgroundColor: background,
@@ -166,7 +166,7 @@ class _NotesScreenState extends State<NotesScreen> {
                 'Your session has expired.')
                 : StreamBuilder<DatabaseEvent>(
               stream:
-              FirebaseDatabase.instance.ref('users/${user.uid}').onValue,
+              SupabaseDatabase.instance.ref('users/${user.uid}').onValue,
               builder: (context, profileSnap) {
                 if (!profileSnap.hasData) {
                   return const Center(
@@ -195,7 +195,7 @@ class _NotesScreenState extends State<NotesScreen> {
 
   Widget _notesList(Map<String, dynamic> profile) {
     return StreamBuilder<DatabaseEvent>(
-      stream: FirebaseDatabase.instance.ref('notes').onValue,
+      stream: SupabaseDatabase.instance.ref('notes').onValue,
       builder: (context, snap) {
         if (snap.hasError) {
           return _state(Icons.error_outline_rounded, 'Unable to load notes',

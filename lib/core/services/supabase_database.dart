@@ -6,13 +6,12 @@ import 'supabase_service.dart';
 typedef DatabaseEvent = SupabaseDatabaseEvent;
 typedef DataSnapshot = SupabaseDataSnapshot;
 typedef DatabaseReference = SupabaseDatabaseRef;
-typedef FirebaseDatabase = SupabaseDatabase;
 
 class FieldValue {
   static dynamic serverTimestamp() => DateTime.now().toIso8601String();
 }
 
-/// Representation of a data snapshot (matches Firebase DataSnapshot API)
+/// Representation of a data snapshot (matches Supabase DataSnapshot API)
 class SupabaseDataSnapshot {
   final dynamic _value;
   final String? _key;
@@ -25,23 +24,23 @@ class SupabaseDataSnapshot {
 
   Map<String, dynamic>? data() {
     if (_value is Map) {
-      return Map<String, dynamic>.from(_value as Map);
+      return Map<String, dynamic>.from(_value);
     }
     return null;
   }
 
   bool hasChild(String path) {
     if (_value is! Map) return false;
-    return (_value as Map).containsKey(path);
+    return _value.containsKey(path);
   }
 
   SupabaseDataSnapshot child(String path) {
     if (_value is! Map) return SupabaseDataSnapshot(null, path);
-    return SupabaseDataSnapshot((_value as Map)[path], path);
+    return SupabaseDataSnapshot(_value[path], path);
   }
 }
 
-/// Representation of a database event (matches Firebase DatabaseEvent API)
+/// Representation of a database event (matches Supabase DatabaseEvent API)
 class SupabaseDatabaseEvent {
   final SupabaseDataSnapshot snapshot;
   SupabaseDatabaseEvent(this.snapshot);
@@ -69,13 +68,12 @@ class SupabaseDatabaseRef {
   }
 
   SupabaseDatabaseRef push() {
-    final newId = DateTime.now().millisecondsSinceEpoch.toString() +
-        '_' +
-        (1000 + (DateTime.now().microsecond % 9000)).toString();
+    final newId =
+        '${DateTime.now().millisecondsSinceEpoch}_${1000 + (DateTime.now().microsecond % 9000)}';
     return child(newId);
   }
 
-  /// Map Firebase path to Supabase table and query conditions
+  /// Map path to Supabase table and query conditions
   Map<String, dynamic> _resolvePath() {
     final clean = path.replaceAll(RegExp(r'^/|/$'), '');
     final segments = clean.split('/');
@@ -176,6 +174,12 @@ class SupabaseDatabaseRef {
     return data;
   }
 
+  /// Fetch data once as DatabaseEvent
+  Future<SupabaseDatabaseEvent> once() async {
+    final snap = await get();
+    return SupabaseDatabaseEvent(snap);
+  }
+
   /// Fetch data snapshot once
   Future<SupabaseDataSnapshot> get() async {
     final resolved = _resolvePath();
@@ -204,7 +208,6 @@ class SupabaseDatabaseRef {
         final String table = resolved['table'];
         final String docId = resolved['id'];
 
-        var query = _client.from(table).select();
         dynamic result;
 
         if (table == 'attendance') {
@@ -234,8 +237,8 @@ class SupabaseDatabaseRef {
         final String field = resolved['field'];
 
         final rows = await _client.from(table).select().eq('id', docId);
-        if (rows.isNotEmpty && rows.first is Map) {
-          final val = (rows.first as Map)[field];
+        if (rows.isNotEmpty) {
+          final val = rows.first[field];
           return SupabaseDataSnapshot(val, field);
         }
         return SupabaseDataSnapshot(null, field);
@@ -384,7 +387,7 @@ class SupabaseDatabaseRef {
     }
   }
 
-  /// Real-time stream of changes (matches Firebase .onValue)
+  /// Real-time stream of changes (matches Supabase .onValue)
   Stream<SupabaseDatabaseEvent> get onValue {
     final resolved = _resolvePath();
     final type = resolved['type'];
@@ -428,13 +431,12 @@ class SupabaseDatabaseRef {
             );
           } else if (type == 'document') {
             final docId = resolved['id'];
-            final match = rows.firstWhere(
-              (r) =>
-                  r['id']?.toString() == docId ||
-                  r['sessionId']?.toString() == docId ||
-                  r['sheetId']?.toString() == docId,
-              orElse: () => null,
-            );
+            final match = rows
+                .where((r) =>
+                    r['id']?.toString() == docId ||
+                    r['sessionId']?.toString() == docId ||
+                    r['sheetId']?.toString() == docId)
+                .firstOrNull;
             controller.add(
               SupabaseDatabaseEvent(
                 SupabaseDataSnapshot(
@@ -460,7 +462,7 @@ class SupabaseDatabaseRef {
   }
 }
 
-/// Compatibility class replacing FirebaseDatabase
+/// StudyMate Supabase Realtime Database client
 class SupabaseDatabase {
   SupabaseDatabase._();
   static final SupabaseDatabase instance = SupabaseDatabase._();

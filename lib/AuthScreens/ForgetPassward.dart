@@ -22,7 +22,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     });
 
     try {
-      await FirebaseAuth.instance.sendPasswordResetEmail(
+      await SupabaseAuthCompat.instance.sendPasswordResetEmail(
         email: _emailController.text.trim().toLowerCase(),
       );
 
@@ -30,7 +30,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
       _showMessage('Password reset email sent! Please check your inbox.');
       Navigator.pop(context);
-    } on FirebaseAuthException catch (e) {
+    } on AuthException catch (e) {
       String message = 'Failed to send reset link';
 
       switch (e.code) {

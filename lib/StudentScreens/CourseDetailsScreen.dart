@@ -26,7 +26,7 @@ class CourseDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ref = FirebaseDatabase.instance.ref('courses/$courseId');
+    final ref = SupabaseDatabase.instance.ref('courses/$courseId');
 
     return Scaffold(
       backgroundColor: background,

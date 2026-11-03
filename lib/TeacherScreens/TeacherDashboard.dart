@@ -41,14 +41,14 @@ class TeacherDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
 
     if (user == null) {
       return const Scaffold(body: Center(child: Text('Please log in again.')));
     }
 
     return StreamBuilder<DatabaseEvent>(
-      stream: FirebaseDatabase.instance.ref('users/${user.uid}').onValue,
+      stream: SupabaseDatabase.instance.ref('users/${user.uid}').onValue,
       builder: (context, userSnapshot) {
         final raw = userSnapshot.data?.snapshot.value;
         final data =
@@ -203,7 +203,7 @@ class TeacherDashboard extends StatelessWidget {
   /// Courses are stored in Realtime Database.
   Widget _teacherCourseCount(String teacherId) {
     return StreamBuilder<DatabaseEvent>(
-      stream: FirebaseDatabase.instance.ref('courses').onValue,
+      stream: SupabaseDatabase.instance.ref('courses').onValue,
       builder: (context, snapshot) {
         var count = 0;
         final v = snapshot.data?.snapshot.value;
@@ -224,7 +224,7 @@ class TeacherDashboard extends StatelessWidget {
   /// Students are all users with the student role (Realtime Database).
   Widget _studentCount() {
     return StreamBuilder<DatabaseEvent>(
-      stream: FirebaseDatabase.instance.ref('users').onValue,
+      stream: SupabaseDatabase.instance.ref('users').onValue,
       builder: (context, snapshot) {
         var count = 0;
         final v = snapshot.data?.snapshot.value;
@@ -242,7 +242,7 @@ class TeacherDashboard extends StatelessWidget {
 
   Widget _teacherAssignmentCount(String teacherId) {
     return StreamBuilder<DatabaseEvent>(
-      stream: FirebaseDatabase.instance.ref('assignments').onValue,
+      stream: SupabaseDatabase.instance.ref('assignments').onValue,
       builder: (context, snapshot) {
         var count = 0;
         final v = snapshot.data?.snapshot.value;

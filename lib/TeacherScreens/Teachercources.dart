@@ -21,7 +21,7 @@ class _CreateCourseState extends State<CreateCourse> {
   final TextEditingController _descriptionController =
   TextEditingController();
 
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final SupabaseAuthCompat _auth = SupabaseAuthCompat.instance;
   final SupabaseDatabase _db = SupabaseDatabase.instance;
 
   String? _selectedDepartment;
@@ -85,7 +85,7 @@ class _CreateCourseState extends State<CreateCourse> {
     try {
       String teacherName = user.displayName ?? 'Teacher';
 
-      // Try to get the teacher's name from Firestore
+      // Try to get the teacher's name from Supabase
       final userDocument = await _db.ref('users/${user.uid}').get();
 
       if (userDocument.exists) {
@@ -118,7 +118,7 @@ class _CreateCourseState extends State<CreateCourse> {
         // Course status
         'isActive': true,
 
-        // Firebase server time
+        // Supabase server time
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });

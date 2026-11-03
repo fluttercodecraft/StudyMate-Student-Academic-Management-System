@@ -78,3 +78,4 @@ CREATE POLICY "Teachers and Admins can delete study materials"
 ON storage.objects FOR DELETE
 TO authenticated
 USING (bucket_id = 'study-materials');
+

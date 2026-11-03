@@ -57,7 +57,7 @@ class TimetableScreen extends StatelessWidget {
           _header(context),
           Expanded(
             child: StreamBuilder<DatabaseEvent>(
-              stream: FirebaseDatabase.instance.ref('classes').onValue,
+              stream: SupabaseDatabase.instance.ref('classes').onValue,
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _state(Icons.error_outline_rounded,

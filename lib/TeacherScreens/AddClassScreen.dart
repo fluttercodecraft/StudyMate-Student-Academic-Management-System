@@ -44,9 +44,9 @@ class _AddClassScreenState extends State<AddClassScreen> {
   }
 
   Future<void> _loadCourses() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
     try {
-      final snap = await FirebaseDatabase.instance.ref('courses').get();
+      final snap = await SupabaseDatabase.instance.ref('courses').get();
       final v = snap.value;
       final list = <Map<String, String>>[];
 
@@ -123,7 +123,7 @@ class _AddClassScreenState extends State<AddClassScreen> {
       return _snack('End time must be after the start time.');
     }
 
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
     if (user == null) return _snack('Please log in again.');
 
     setState(() => _saving = true);
@@ -134,13 +134,13 @@ class _AddClassScreenState extends State<AddClassScreen> {
       // Teacher name: course -> users node -> auth profile.
       var teacher = course['teacher'] ?? '';
       if (teacher.isEmpty) {
-        final n = await FirebaseDatabase.instance
+        final n = await SupabaseDatabase.instance
             .ref('users/${user.uid}/name')
             .get();
         teacher = n.value?.toString() ?? user.displayName ?? 'Teacher';
       }
 
-      final root = FirebaseDatabase.instance.ref();
+      final root = SupabaseDatabase.instance.ref();
       final d = _date!;
       final updates = <String, Object?>{};
 

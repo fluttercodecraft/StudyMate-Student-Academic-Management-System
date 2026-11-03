@@ -39,14 +39,14 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   }
 
   Future<void> _loadCourses() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
     if (uid == null) {
       setState(() => _loadingCourses = false);
       return;
     }
 
     try {
-      final snap = await FirebaseDatabase.instance.ref('courses').get();
+      final snap = await SupabaseDatabase.instance.ref('courses').get();
       final raw = snap.value;
       final list = <Map<String, String>>[];
 
@@ -90,7 +90,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
 
     try {
       final dateStr = _dateKey(_selectedDate);
-      final teacherId = FirebaseAuth.instance.currentUser?.uid ?? '';
+      final teacherId = SupabaseAuthCompat.instance.currentUser?.uid ?? '';
 
       final Map<String, dynamic> updates = {};
 
@@ -117,7 +117,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
         };
       }
 
-      await FirebaseDatabase.instance.ref().update(updates);
+      await SupabaseDatabase.instance.ref().update(updates);
 
       if (mounted) {
         _showMsg('Attendance saved successfully!');
@@ -336,7 +336,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
 
   Widget _studentsSection() {
     return StreamBuilder<DatabaseEvent>(
-      stream: FirebaseDatabase.instance.ref('users').onValue,
+      stream: SupabaseDatabase.instance.ref('users').onValue,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(

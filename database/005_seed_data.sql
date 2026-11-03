@@ -12,3 +12,4 @@ VALUES
     ('Electrical Engineering', 'EE', 'Department of Electrical Engineering'),
     ('Business Administration', 'BBA', 'Department of Business Administration')
 ON CONFLICT (name) DO NOTHING;
+

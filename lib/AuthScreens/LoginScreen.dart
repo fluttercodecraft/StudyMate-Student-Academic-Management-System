@@ -77,7 +77,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final String password = _passwordController.text;
 
       final UserCredential userCredential =
-          await FirebaseAuth.instance.signInWithEmailAndPassword(
+          await SupabaseAuthCompat.instance.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
@@ -91,7 +91,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
 
       final DatabaseReference userReference =
-          FirebaseDatabase.instance.ref('users/${user.uid}');
+          SupabaseDatabase.instance.ref('users/${user.uid}');
       final DataSnapshot snapshot = await userReference.get();
 
       if (!snapshot.exists) {
@@ -99,7 +99,7 @@ class _LoginScreenState extends State<LoginScreen> {
           _showMessage('User profile not found. Please register or contact support.',
               isSuccess: false);
         }
-        await FirebaseAuth.instance.signOut();
+        await SupabaseAuthCompat.instance.signOut();
         return;
       }
 
@@ -108,7 +108,7 @@ class _LoginScreenState extends State<LoginScreen> {
         if (mounted) {
           _showMessage('User data is missing.', isSuccess: false);
         }
-        await FirebaseAuth.instance.signOut();
+        await SupabaseAuthCompat.instance.signOut();
         return;
       }
 
@@ -147,7 +147,7 @@ class _LoginScreenState extends State<LoginScreen> {
           );
           break;
       }
-    } on FirebaseAuthException catch (e) {
+    } on AuthException catch (e) {
       String message = 'Login failed.';
       switch (e.code) {
         case 'user-not-found':
@@ -172,7 +172,7 @@ class _LoginScreenState extends State<LoginScreen> {
           message = 'Network error. Please check your internet connection.';
           break;
         default:
-          message = e.message ?? 'Login failed.';
+          message = e.message;
       }
 
       _showMessage(message, isSuccess: false);

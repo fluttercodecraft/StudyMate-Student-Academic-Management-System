@@ -43,7 +43,7 @@ class StudentDashboardScreen extends StatelessWidget {
   }
 
   Stream<List<Map<String, dynamic>>> _list(String node) {
-    return FirebaseDatabase.instance.ref(node).onValue.map((event) {
+    return SupabaseDatabase.instance.ref(node).onValue.map((event) {
       final value = event.snapshot.value;
       final output = <Map<String, dynamic>>[];
 
@@ -132,14 +132,14 @@ class StudentDashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
 
     if (user == null) {
       return const Scaffold(body: Center(child: Text('Please log in again.')));
     }
 
     return StreamBuilder<DatabaseEvent>(
-      stream: FirebaseDatabase.instance.ref('users/${user.uid}').onValue,
+      stream: SupabaseDatabase.instance.ref('users/${user.uid}').onValue,
       builder: (context, snapshot) {
         final raw = snapshot.data?.snapshot.value;
 
@@ -156,7 +156,7 @@ class StudentDashboardScreen extends StatelessWidget {
           body: RefreshIndicator(
             color: primary,
             onRefresh: () async {
-              await FirebaseDatabase.instance.ref('users/${user.uid}').get();
+              await SupabaseDatabase.instance.ref('users/${user.uid}').get();
             },
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -300,7 +300,7 @@ class StudentDashboardScreen extends StatelessWidget {
                 child: IconButton(
                   tooltip: 'Log out',
                   onPressed: () async {
-                    await FirebaseAuth.instance.signOut();
+                    await SupabaseAuthCompat.instance.signOut();
 
                     if (!context.mounted) return;
 
@@ -337,7 +337,7 @@ class StudentDashboardScreen extends StatelessWidget {
       children: [
         Expanded(
           child: StreamBuilder<DatabaseEvent>(
-            stream: FirebaseDatabase.instance.ref('courses').onValue,
+            stream: SupabaseDatabase.instance.ref('courses').onValue,
             builder: (context, snapshot) {
               final value = snapshot.data?.snapshot.value;
               final count = value is Map ? value.length : 0;
@@ -983,7 +983,7 @@ class StudentDashboardScreen extends StatelessWidget {
                             setSheet(() => saving = true);
 
                             try {
-                              await FirebaseDatabase.instance
+                              await SupabaseDatabase.instance
                                   .ref('users/$uid')
                                   .update({
                                     'department': department,
@@ -1091,7 +1091,7 @@ class StudentDashboardScreen extends StatelessWidget {
             child: IconButton(
               tooltip: 'Log out',
               onPressed: () async {
-                await FirebaseAuth.instance.signOut();
+                await SupabaseAuthCompat.instance.signOut();
 
                 if (!context.mounted) return;
 

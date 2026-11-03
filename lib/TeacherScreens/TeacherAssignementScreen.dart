@@ -25,7 +25,7 @@ class TeacherAssignmentsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
 
     return Scaffold(
       backgroundColor: paper,
@@ -48,7 +48,7 @@ class TeacherAssignmentsScreen extends StatelessWidget {
                 ? const Center(child: Text('Please log in again.'))
                 : StreamBuilder<DatabaseEvent>(
               stream:
-              FirebaseDatabase.instance.ref('assignments').onValue,
+              SupabaseDatabase.instance.ref('assignments').onValue,
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _state(Icons.error_outline_rounded,
@@ -231,7 +231,7 @@ class TeacherAssignmentsScreen extends StatelessWidget {
     );
 
     if (ok == true) {
-      await FirebaseDatabase.instance.ref('assignments/$id').remove();
+      await SupabaseDatabase.instance.ref('assignments/$id').remove();
     }
   }
 

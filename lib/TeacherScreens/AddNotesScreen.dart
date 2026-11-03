@@ -66,7 +66,7 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
 
   Future<void> _loadCourses() async {
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = SupabaseAuthCompat.instance.currentUser;
 
       if (user == null) {
         if (!mounted) return;
@@ -77,7 +77,7 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
       }
 
       final snapshot =
-      await FirebaseDatabase.instance.ref('courses').get();
+      await SupabaseDatabase.instance.ref('courses').get();
 
       final value = snapshot.value;
       final List<Map<String, String>> list = [];
@@ -159,7 +159,7 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
     }
   }
 
-  // Save the note and optional PDF to Firebase Realtime Database.
+  // Save the note and optional PDF to Supabase.
   Future<void> _save() async {
     if (_saving) return;
 
@@ -186,7 +186,7 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
       return;
     }
 
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
 
     if (user == null) {
       _snack('Please log in again.');
@@ -200,7 +200,7 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
             (c) => c['id'] == _courseId,
       );
 
-      final nameSnapshot = await FirebaseDatabase.instance
+      final nameSnapshot = await SupabaseDatabase.instance
           .ref('users/${user.uid}/name')
           .get();
 
@@ -209,7 +209,7 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
           ? nameSnapshot.value.toString()
           : (user.displayName ?? 'Teacher');
 
-      final notesRef = FirebaseDatabase.instance.ref('notes');
+      final notesRef = SupabaseDatabase.instance.ref('notes');
       final id = notesRef.push().key;
 
       if (id == null) {
@@ -244,7 +244,7 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
           },
       };
 
-      await FirebaseDatabase.instance.ref().update(updates);
+      await SupabaseDatabase.instance.ref().update(updates);
 
       if (!mounted) return;
 

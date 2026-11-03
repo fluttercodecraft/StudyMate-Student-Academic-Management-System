@@ -66,9 +66,9 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
 
   // ------------------------------------------------------------------ data
   Future<void> _loadCourses() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
     try {
-      final snap = await FirebaseDatabase.instance.ref('courses').get();
+      final snap = await SupabaseDatabase.instance.ref('courses').get();
       final v = snap.value;
       final list = <Map<String, String>>[];
 
@@ -124,7 +124,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
 
     try {
       final snap =
-      await FirebaseDatabase.instance.ref('marks/${_sheetId()}').get();
+      await SupabaseDatabase.instance.ref('marks/${_sheetId()}').get();
       if (!mounted || !snap.exists || snap.value is! Map) return;
 
       final m = snap.value as Map;
@@ -150,7 +150,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
   }
 
   Future<void> _save(List<({String id, String name})> students) async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
     if (user == null) return _snack('Please log in again.');
     if (_courseId == null) return _snack('Please choose a course first.');
 
@@ -178,7 +178,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     try {
       final course = _courses.firstWhere((c) => c['id'] == _courseId);
 
-      await FirebaseDatabase.instance.ref('marks/${_sheetId()}').set({
+      await SupabaseDatabase.instance.ref('marks/${_sheetId()}').set({
         'sheetId': _sheetId(),
         'courseId': _courseId,
         'courseName': course['name'],
@@ -220,7 +220,7 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
     return Scaffold(
       backgroundColor: paper,
       body: StreamBuilder<DatabaseEvent>(
-        stream: FirebaseDatabase.instance.ref('users').onValue,
+        stream: SupabaseDatabase.instance.ref('users').onValue,
         builder: (context, snap) {
           final students = <({String id, String name, String email})>[];
           final raw = snap.data?.snapshot.value;

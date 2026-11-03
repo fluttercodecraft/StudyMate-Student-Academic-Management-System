@@ -56,9 +56,9 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
   }
 
   Future<void> _loadCourses() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
     try {
-      final snap = await FirebaseDatabase.instance.ref('courses').get();
+      final snap = await SupabaseDatabase.instance.ref('courses').get();
       final v = snap.value;
       final list = <Map<String, String>>[];
 
@@ -129,14 +129,14 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
       }
     }
 
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
     if (user == null) return _snack('Please log in again.');
 
     setState(() => _saving = true);
 
     try {
       final course = _courses.firstWhere((c) => c['id'] == _courseId);
-      final ref = FirebaseDatabase.instance.ref('quizzes').push();
+      final ref = SupabaseDatabase.instance.ref('quizzes').push();
 
       await ref.set({
         'quizId': ref.key,

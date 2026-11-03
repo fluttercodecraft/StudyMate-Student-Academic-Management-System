@@ -44,7 +44,7 @@ class MarksScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
 
     return Scaffold(
       backgroundColor: background,
@@ -55,7 +55,7 @@ class MarksScreen extends StatelessWidget {
             child: user == null
                 ? const Center(child: Text('Please log in again.'))
                 : StreamBuilder<DatabaseEvent>(
-              stream: FirebaseDatabase.instance.ref('marks').onValue,
+              stream: SupabaseDatabase.instance.ref('marks').onValue,
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _state(Icons.error_outline_rounded,

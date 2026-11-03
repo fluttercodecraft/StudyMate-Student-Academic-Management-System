@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'package:study_mate/core/services/supabase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:study_mate/AuthScreens/LoginScreen.dart';
@@ -15,8 +15,8 @@ class StudentProfileScreen extends StatefulWidget {
 }
 
 class _StudentProfileScreenState extends State<StudentProfileScreen> {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final FirebaseStorage _storage = FirebaseStorage.instance;
+  final SupabaseAuthCompat _auth = SupabaseAuthCompat.instance;
+  final SupabaseStorageCompat _storage = SupabaseStorageCompat.instance;
 
   bool _isUploading = false;
 
@@ -65,7 +65,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       final String downloadUrl = await storageReference.getDownloadURL();
 
       // Update in Realtime Database
-      await FirebaseDatabase.instance
+      await SupabaseDatabase.instance
           .ref('users/${user.uid}')
           .update({'profileImageUrl': downloadUrl});
 
@@ -100,7 +100,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
         await storageReference.delete();
       } catch (_) {}
 
-      await FirebaseDatabase.instance
+      await SupabaseDatabase.instance
           .ref('users/${user.uid}')
           .update({'profileImageUrl': null});
 
@@ -219,7 +219,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                           if (sem != null) updates['semester'] = sem;
                           if (sec != null) updates['section'] = sec;
                           if (updates.isNotEmpty) {
-                            await FirebaseDatabase.instance
+                            await SupabaseDatabase.instance
                                 .ref('users/$uid')
                                 .update(updates);
                           }
@@ -296,7 +296,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     }
 
     return StreamBuilder<DatabaseEvent>(
-      stream: FirebaseDatabase.instance.ref('users/${user.uid}').onValue,
+      stream: SupabaseDatabase.instance.ref('users/${user.uid}').onValue,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(

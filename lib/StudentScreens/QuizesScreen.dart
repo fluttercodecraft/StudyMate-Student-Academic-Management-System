@@ -81,7 +81,7 @@ class QuizzesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
 
     return Scaffold(
       backgroundColor: _background,
@@ -92,7 +92,7 @@ class QuizzesScreen extends StatelessWidget {
             child: user == null
                 ? const Center(child: Text('Please log in again.'))
                 : StreamBuilder<DatabaseEvent>(
-              stream: FirebaseDatabase.instance.ref('quizzes').onValue,
+              stream: SupabaseDatabase.instance.ref('quizzes').onValue,
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _stateView(Icons.error_outline_rounded,
@@ -133,7 +133,7 @@ class QuizzesScreen extends StatelessWidget {
                 }
 
                 return StreamBuilder<DatabaseEvent>(
-                  stream: FirebaseDatabase.instance
+                  stream: SupabaseDatabase.instance
                       .ref('quizResults')
                       .onValue,
                   builder: (context, resSnap) {
@@ -404,10 +404,10 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
     });
 
     try {
-      final uid = FirebaseAuth.instance.currentUser?.uid;
+      final uid = SupabaseAuthCompat.instance.currentUser?.uid;
       final quizId = widget.quiz['quizId'];
       if (uid != null) {
-        await FirebaseDatabase.instance.ref('quizResults/$quizId/$uid').set({
+        await SupabaseDatabase.instance.ref('quizResults/$quizId/$uid').set({
           'score': score,
           'total': _questions.length,
           'submittedAt': ServerValue.timestamp,

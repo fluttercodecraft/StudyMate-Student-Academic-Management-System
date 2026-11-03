@@ -41,7 +41,7 @@ class _CreateCourseState extends State<CreateCourse> {
     setState(() => _loading = true);
 
     try {
-      final user = FirebaseAuth.instance.currentUser;
+      final user = SupabaseAuthCompat.instance.currentUser;
       await _courseService.addCourse(
         courseName: courseName,
         courseCode: courseCode,

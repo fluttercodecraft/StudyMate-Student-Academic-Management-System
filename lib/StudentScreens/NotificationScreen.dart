@@ -1,3 +1,4 @@
+import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:flutter/material.dart';
 import 'package:study_mate/StudentScreens/AssignmentScrren.dart';
@@ -78,7 +79,7 @@ class NotificationsScreen extends StatelessWidget {
   }
 
   Future<void> _markAsRead(String uid, String notificationId) async {
-    await FirebaseDatabase.instance
+    await SupabaseDatabase.instance
         .ref('notifications/$uid/$notificationId')
         .update({'isRead': true});
   }
@@ -124,7 +125,7 @@ class NotificationsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
 
     if (uid == null) {
       return const Scaffold(
@@ -140,7 +141,7 @@ class NotificationsScreen extends StatelessWidget {
           _header(context),
           Expanded(
             child: StreamBuilder<DatabaseEvent>(
-              stream: FirebaseDatabase.instance
+              stream: SupabaseDatabase.instance
                   .ref('notifications/$uid')
                   .onValue,
               builder: (context, snapshot) {

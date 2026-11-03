@@ -26,7 +26,7 @@ class TeacherQuizzesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
 
     return Scaffold(
       backgroundColor: paper,
@@ -48,7 +48,7 @@ class TeacherQuizzesScreen extends StatelessWidget {
             child: user == null
                 ? const Center(child: Text('Please log in again.'))
                 : StreamBuilder<DatabaseEvent>(
-              stream: FirebaseDatabase.instance.ref('quizzes').onValue,
+              stream: SupabaseDatabase.instance.ref('quizzes').onValue,
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _state(Icons.error_outline_rounded,
@@ -91,7 +91,7 @@ class TeacherQuizzesScreen extends StatelessWidget {
                 }
 
                 return StreamBuilder<DatabaseEvent>(
-                  stream: FirebaseDatabase.instance
+                  stream: SupabaseDatabase.instance
                       .ref('quizResults')
                       .onValue,
                   builder: (context, resSnap) {
@@ -253,8 +253,8 @@ class TeacherQuizzesScreen extends StatelessWidget {
     );
 
     if (ok == true) {
-      await FirebaseDatabase.instance.ref('quizzes/$id').remove();
-      await FirebaseDatabase.instance.ref('quizResults/$id').remove();
+      await SupabaseDatabase.instance.ref('quizzes/$id').remove();
+      await SupabaseDatabase.instance.ref('quizResults/$id').remove();
     }
   }
 

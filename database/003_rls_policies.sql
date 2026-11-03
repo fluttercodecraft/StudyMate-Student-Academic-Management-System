@@ -269,3 +269,4 @@ USING (
     student_id = auth.uid()::text 
     OR public.current_user_role() IN ('teacher', 'administrator', 'admin')
 );
+

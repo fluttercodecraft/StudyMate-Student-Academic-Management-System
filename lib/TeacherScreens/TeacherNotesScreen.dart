@@ -46,7 +46,7 @@ class TeacherNotesScreen extends StatelessWidget {
 
     final id = n['noteId'].toString();
     try {
-      await FirebaseDatabase.instance.ref().update({
+      await SupabaseDatabase.instance.ref().update({
         'notes/$id': null,
         'noteFiles/$id': null,
       });
@@ -60,7 +60,7 @@ class TeacherNotesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
 
     return Scaffold(
       backgroundColor: paper,
@@ -79,7 +79,7 @@ class TeacherNotesScreen extends StatelessWidget {
             child: uid == null
                 ? const Center(child: Text('Please log in again.'))
                 : StreamBuilder<DatabaseEvent>(
-              stream: FirebaseDatabase.instance.ref('notes').onValue,
+              stream: SupabaseDatabase.instance.ref('notes').onValue,
               builder: (context, snap) {
                 if (snap.hasError) {
                   return Center(

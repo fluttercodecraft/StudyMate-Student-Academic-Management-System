@@ -81,7 +81,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     UserCredential? cred;
 
     try {
-      cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+      cred = await SupabaseAuthCompat.instance.createUserWithEmailAndPassword(
         email: _emailCtrl.text.trim(),
         password: _passCtrl.text,
       );
@@ -90,7 +90,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final name = _nameCtrl.text.trim();
       await user.updateDisplayName(name);
 
-      await FirebaseDatabase.instance.ref('users/${user.uid}').set({
+      await SupabaseDatabase.instance.ref('users/${user.uid}').set({
         'uid': user.uid,
         'name': name,
         'email': _emailCtrl.text.trim(),
@@ -112,8 +112,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
             (route) => false,
       );
-    } on FirebaseAuthException catch (e) {
-      _snack(_authMessage(e.code));
+    } on AuthException catch (e) {
+      _snack(_authMessage(e.code ?? ""));
     } catch (e) {
       // Profile could not be saved: remove the half-created account so the
       // person can simply try again with the same email.

@@ -56,10 +56,10 @@ class _AddAssignmentScreenState extends State<AddAssignmentScreen> {
   }
 
   Future<void> _loadCourses() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
 
     try {
-      final snapshot = await FirebaseDatabase.instance.ref('courses').get();
+      final snapshot = await SupabaseDatabase.instance.ref('courses').get();
 
       final value = snapshot.value;
       final List<Map<String, String>> list = [];
@@ -156,7 +156,7 @@ class _AddAssignmentScreenState extends State<AddAssignmentScreen> {
       return;
     }
 
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
     if (user == null) {
       _snack('Please log in again.');
       return;
@@ -169,7 +169,7 @@ class _AddAssignmentScreenState extends State<AddAssignmentScreen> {
             (item) => item['id'] == _courseId,
       );
 
-      final database = FirebaseDatabase.instance;
+      final database = SupabaseDatabase.instance;
       final assignmentRef = database.ref('assignments').push();
       final assignmentId = assignmentRef.key;
 

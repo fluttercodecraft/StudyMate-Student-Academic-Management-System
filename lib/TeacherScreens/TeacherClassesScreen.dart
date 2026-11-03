@@ -47,9 +47,9 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
 
   // ------------------------------------------------------------------ data
   Future<void> _loadCourses() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
     try {
-      final snap = await FirebaseDatabase.instance.ref('courses').get();
+      final snap = await SupabaseDatabase.instance.ref('courses').get();
       final v = snap.value;
       final list = <Map<String, String>>[];
 
@@ -100,7 +100,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
     if (!_ready || _courseId == null) return;
 
     try {
-      final snap = await FirebaseDatabase.instance
+      final snap = await SupabaseDatabase.instance
           .ref('attendance/${_sessionId()}/records')
           .get();
       if (!mounted) return;
@@ -120,7 +120,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   }
 
   Future<void> _save(List<({String id, String name})> students) async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = SupabaseAuthCompat.instance.currentUser;
     if (user == null) return _snack('Please log in again.');
     if (_courseId == null) return _snack('Please choose a course first.');
 
@@ -130,7 +130,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
       final course = _courses.firstWhere((c) => c['id'] == _courseId);
       final d = _date;
 
-      await FirebaseDatabase.instance.ref('attendance/${_sessionId()}').set({
+      await SupabaseDatabase.instance.ref('attendance/${_sessionId()}').set({
         'sessionId': _sessionId(),
         'date': DateTime(d.year, d.month, d.day).millisecondsSinceEpoch,
         'courseId': _courseId,
@@ -194,7 +194,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
       backgroundColor: paper,
       body: StreamBuilder<DatabaseEvent>(
         // Live list: students who register later appear automatically.
-        stream: FirebaseDatabase.instance.ref('users').onValue,
+        stream: SupabaseDatabase.instance.ref('users').onValue,
         builder: (context, snap) {
           final students = <({String id, String name, String email})>[];
           final raw = snap.data?.snapshot.value;

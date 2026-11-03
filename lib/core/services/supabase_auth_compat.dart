@@ -1,15 +1,15 @@
 import 'package:flutter/foundation.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 import 'supabase_service.dart';
 
-typedef FirebaseAuth = SupabaseAuthCompat;
+export 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
+
 typedef User = SupabaseUserCompat;
 typedef UserCredential = SupabaseUserCredential;
-typedef FirebaseAuthException = AuthException;
 
-/// User wrapper matching Firebase User API
+/// User wrapper matching user API
 class SupabaseUserCompat {
-  final User rawUser;
+  final sb.User rawUser;
 
   SupabaseUserCompat(this.rawUser);
 
@@ -17,14 +17,27 @@ class SupabaseUserCompat {
   String? get email => rawUser.email;
   String? get displayName =>
       rawUser.userMetadata?['name'] ?? rawUser.userMetadata?['full_name'];
+  String? get photoURL =>
+      rawUser.userMetadata?['profile_image_url'] ??
+      rawUser.userMetadata?['profileImageUrl'];
 
   Future<void> updateDisplayName(String name) async {
     try {
       await SupabaseService.client.auth.updateUser(
-        UserAttributes(data: {'name': name}),
+        sb.UserAttributes(data: {'name': name}),
       );
     } catch (e) {
       debugPrint('Error updating displayName: $e');
+    }
+  }
+
+  Future<void> updatePhotoURL(String? photoUrl) async {
+    try {
+      await SupabaseService.client.auth.updateUser(
+        sb.UserAttributes(data: {'profile_image_url': photoUrl}),
+      );
+    } catch (e) {
+      debugPrint('Error updating photo URL: $e');
     }
   }
 
@@ -39,7 +52,7 @@ class SupabaseUserCredential {
   SupabaseUserCredential(this.user);
 }
 
-/// Compatibility class replacing FirebaseAuth
+/// StudyMate Supabase Authentication helper
 class SupabaseAuthCompat {
   SupabaseAuthCompat._();
   static final SupabaseAuthCompat instance = SupabaseAuthCompat._();
@@ -65,7 +78,7 @@ class SupabaseAuthCompat {
       password: password,
     );
     if (response.user == null) {
-      throw const AuthException('Invalid login credentials');
+      throw const sb.AuthException('Invalid login credentials');
     }
     return SupabaseUserCredential(SupabaseUserCompat(response.user!));
   }
@@ -79,7 +92,7 @@ class SupabaseAuthCompat {
       password: password,
     );
     if (response.user == null) {
-      throw const AuthException('Could not create user account');
+      throw const sb.AuthException('Could not create user account');
     }
     return SupabaseUserCredential(SupabaseUserCompat(response.user!));
   }
