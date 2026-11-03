@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
 import 'package:study_mate/AuthScreens/LoginScreen.dart';
 import 'package:study_mate/StudentScreens/NotesScreen.dart';
 import 'package:study_mate/StudentScreens/StudentDashboardScreen.dart';
@@ -14,17 +14,14 @@ import 'package:study_mate/TeacherScreens/TeacherMarksScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherNotesScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherQuizesScreen.dart';
 import 'package:study_mate/splashScreen/splashScreen.dart';
-import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   try {
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    await SupabaseService.initialize();
   } catch (e) {
-    debugPrint('Firebase initialization notice: $e');
+    debugPrint('Supabase initialization notice: $e');
   }
 
   runApp(const StudyMateApp());
