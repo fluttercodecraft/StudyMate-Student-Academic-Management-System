@@ -9,7 +9,6 @@ import 'package:study_mate/StudentScreens/TimetableScreen.dart';
 
 class NotificationsScreen extends StatelessWidget {
   final Map<String, dynamic> profile;
-
   const NotificationsScreen({super.key, this.profile = const {}});
 
   static const Color primary = Color(0xFF1355D6);
