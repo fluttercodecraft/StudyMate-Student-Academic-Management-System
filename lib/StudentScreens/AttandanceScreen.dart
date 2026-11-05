@@ -1,10 +1,8 @@
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
-
 class AttendanceScreen extends StatelessWidget {
   const AttendanceScreen({super.key});
-
   static const Color primary = Color(0xFF1355D6);
   static const Color primaryDark = Color(0xFF0B3A9E);
   static const Color background = Color(0xFFF4F6FB);
@@ -17,8 +15,23 @@ class AttendanceScreen extends StatelessWidget {
   /// Minimum percentage considered healthy.
   static const int requiredPercent = 75;
 
-  DateTime? _toDate(dynamic v) =>
-      v is int ? DateTime.fromMillisecondsSinceEpoch(v) : null;
+  DateTime? _toDate(dynamic v) {
+    if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
+    if (v is double) return DateTime.fromMillisecondsSinceEpoch(v.toInt());
+    if (v is String) {
+      final parsedInt = int.tryParse(v);
+      if (parsedInt != null) return DateTime.fromMillisecondsSinceEpoch(parsedInt);
+      final parsed = DateTime.tryParse(v);
+      if (parsed != null) return parsed;
+      try {
+        final parts = v.split('-');
+        if (parts.length == 3) {
+          return DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
 
   String _day(DateTime d) {
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -92,11 +105,10 @@ class AttendanceScreen extends StatelessWidget {
                 final att = snap.data!.snapshot.value;
                 final records = <Map<String, dynamic>>[];
 
-                // attendance/{sheetId}/records/{studentId}/status
                 if (att is Map) {
                   att.forEach((id, sheet) {
-                    if (sheet is Map &&
-                        sheet['records'] is Map &&
+                    if (sheet is! Map) return;
+                    if (sheet['records'] is Map &&
                         (sheet['records'] as Map)[user.uid] is Map) {
                       final mine =
                       (sheet['records'] as Map)[user.uid] as Map;
@@ -105,6 +117,13 @@ class AttendanceScreen extends StatelessWidget {
                         (sheet['courseName'] ?? 'Class').toString(),
                         'startAt': sheet['date'],
                         'status': mine['status']?.toString() ?? 'absent',
+                      });
+                    } else if ((sheet['studentId'] ?? sheet['student_id'])?.toString() == user.uid) {
+                      records.add({
+                        'subject':
+                        (sheet['courseName'] ?? sheet['course_name'] ?? 'Class').toString(),
+                        'startAt': sheet['timestamp'] ?? sheet['date'],
+                        'status': (sheet['status'] ?? 'absent').toString(),
                       });
                     }
                   });

@@ -1,5 +1,19 @@
-class SupabaseConfig {
-  static const String supabaseUrl = 'https://iabghehjetpnwfiyjedv.supabase.co';
-  static const String supabaseAnonKey = 'sb_publishable_jhdLXIRlASsR9z07D-rEtQ_ZBMNgqS7';
-}
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 
+class SupabaseConfig {
+  static const String _defaultUrl = 'https://iabghehjetpnwfiyjedv.supabase.co';
+  static const String _defaultAnonKey =
+      'sb_publishable_jhdLXIRlASsR9z07D-rEtQ_ZBMNgqS7';
+
+  static String get supabaseUrl {
+    return dotenv.env['SUPABASE_URL'] ??
+        dotenv.env['Supabase_url'] ??
+        _defaultUrl;
+  }
+
+  static String get supabaseAnonKey {
+    return dotenv.env['SUPABASE_ANON_KEY'] ??
+        dotenv.env['Supabase_key'] ??
+        _defaultAnonKey;
+  }
+}

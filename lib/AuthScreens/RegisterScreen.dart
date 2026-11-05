@@ -113,7 +113,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             (route) => false,
       );
     } on AuthException catch (e) {
-      _snack(_authMessage(e.code ?? ""));
+      _snack(_authMessage(e));
     } catch (e) {
       // Profile could not be saved: remove the half-created account so the
       // person can simply try again with the same email.

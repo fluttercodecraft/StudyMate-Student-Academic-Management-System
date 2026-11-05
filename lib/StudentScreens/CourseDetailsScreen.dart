@@ -1,16 +1,120 @@
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:study_mate/core/services/supabase_auth_compat.dart';
+import 'package:study_mate/core/services/supabase_database.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
+import 'package:study_mate/StudentScreens/AssignmentScrren.dart';
+import 'package:study_mate/StudentScreens/NotesScreen.dart';
+import 'package:study_mate/StudentScreens/QuizesScreen.dart';
 
-class CourseDetailsScreen extends StatelessWidget {
+class CourseDetailsScreen extends StatefulWidget {
   final String courseId;
 
   const CourseDetailsScreen({super.key, required this.courseId});
 
+  @override
+  State<CourseDetailsScreen> createState() => _CourseDetailsScreenState();
+}
+
+class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
   static const Color primary = Color(0xFF1355D6);
   static const Color primaryDark = Color(0xFF0B3A9E);
   static const Color background = Color(0xFFF4F6FB);
   static const Color textDark = Color(0xFF1F2937);
   static const Color textGrey = Color(0xFF6B7280);
+  static const Color green = Color(0xFF10B981);
+
+  bool _isEnrolled = false;
+  bool _enrolling = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkEnrollment();
+  }
+
+  Future<void> _checkEnrollment() async {
+    final user = SupabaseAuthCompat.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      final rows = await SupabaseService.client
+          .from('enrollments')
+          .select()
+          .or('courseId.eq.${widget.courseId},course_id.eq.${widget.courseId}')
+          .or('studentId.eq.${user.uid},student_id.eq.${user.uid}');
+
+      if (mounted) {
+        setState(() {
+          _isEnrolled = rows.isNotEmpty;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleEnrollment(String courseName) async {
+    final user = SupabaseAuthCompat.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please log in again.')),
+      );
+      return;
+    }
+
+    setState(() => _enrolling = true);
+
+    try {
+      if (_isEnrolled) {
+        // Unenroll
+        await SupabaseService.client
+            .from('enrollments')
+            .delete()
+            .or('courseId.eq.${widget.courseId},course_id.eq.${widget.courseId}')
+            .or('studentId.eq.${user.uid},student_id.eq.${user.uid}');
+
+        if (mounted) {
+          setState(() {
+            _isEnrolled = false;
+            _enrolling = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Unenrolled from $courseName.')),
+          );
+        }
+      } else {
+        // Enroll
+        final enrollmentId = 'enr_${widget.courseId}_${user.uid}';
+        await SupabaseService.client.from('enrollments').upsert({
+          'id': enrollmentId,
+          'courseId': widget.courseId,
+          'course_id': widget.courseId,
+          'studentId': user.uid,
+          'student_id': user.uid,
+          'enrolledAt': DateTime.now().toIso8601String(),
+          'enrolled_at': DateTime.now().toIso8601String(),
+        });
+
+        if (mounted) {
+          setState(() {
+            _isEnrolled = true;
+            _enrolling = false;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: green,
+              content: Text('Enrolled in $courseName successfully!'),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _enrolling = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Enrollment action failed: $e')),
+        );
+      }
+    }
+  }
 
   BoxDecoration _card() => BoxDecoration(
     color: Colors.white,
@@ -26,7 +130,7 @@ class CourseDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ref = SupabaseDatabase.instance.ref('courses/$courseId');
+    final ref = SupabaseDatabase.instance.ref('courses/${widget.courseId}');
 
     return Scaffold(
       backgroundColor: background,
@@ -64,6 +168,77 @@ class CourseDetailsScreen extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // Enrollment Card
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: _card(),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: _isEnrolled ? const Color(0xFFD1FAE5) : const Color(0xFFE8EFFF),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                _isEnrolled ? Icons.verified_rounded : Icons.school_rounded,
+                                color: _isEnrolled ? green : primary,
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _isEnrolled ? 'Currently Enrolled' : 'Not Enrolled',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 14,
+                                      color: _isEnrolled ? green : textDark,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    _isEnrolled
+                                        ? 'You have access to all course materials'
+                                        : 'Enroll to access all materials & tasks',
+                                    style: const TextStyle(color: textGrey, fontSize: 11),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            ElevatedButton(
+                              onPressed: _enrolling ? null : () => _toggleEnrollment(name),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _isEnrolled ? const Color(0xFFEF4444) : primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: _enrolling
+                                  ? const SizedBox(
+                                      width: 16,
+                                      height: 16,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Text(
+                                      _isEnrolled ? 'Unenroll' : 'Enroll',
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
                       _title('About this course'),
                       Container(
                         width: double.infinity,
@@ -131,28 +306,49 @@ class CourseDetailsScreen extends StatelessWidget {
                         children: [
                           Expanded(
                             child: _contentTile(
-                              Icons.assignment_rounded,
-                              'Assignments',
-                              const Color(0xFFF59E0B),
-                              const Color(0xFFFEF3C7),
+                              context: context,
+                              icon: Icons.assignment_rounded,
+                              label: 'Assignments',
+                              color: const Color(0xFFF59E0B),
+                              bg: const Color(0xFFFEF3C7),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const AssignmentsScreen(),
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: _contentTile(
-                              Icons.quiz_rounded,
-                              'Quizzes',
-                              const Color(0xFF8B5CF6),
-                              const Color(0xFFEDE9FE),
+                              context: context,
+                              icon: Icons.quiz_rounded,
+                              label: 'Quizzes',
+                              color: const Color(0xFF8B5CF6),
+                              bg: const Color(0xFFEDE9FE),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const QuizzesScreen(),
+                                ),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: _contentTile(
-                              Icons.folder_rounded,
-                              'Materials',
-                              const Color(0xFF10B981),
-                              const Color(0xFFD1FAE5),
+                              context: context,
+                              icon: Icons.folder_rounded,
+                              label: 'Materials',
+                              color: const Color(0xFF10B981),
+                              bg: const Color(0xFFD1FAE5),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const NotesScreen(),
+                                ),
+                              ),
                             ),
                           ),
                         ],
@@ -277,36 +473,50 @@ class CourseDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _contentTile(IconData icon, String label, Color color, Color bg) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      decoration: _card(),
-      child: Column(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: Icon(icon, color: color, size: 25),
+  Widget _contentTile({
+    required BuildContext context,
+    required IconData icon,
+    required String label,
+    required Color color,
+    required Color bg,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          decoration: _card(),
+          child: Column(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: bg,
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon, color: color, size: 25),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: textDark,
+                ),
+              ),
+              const SizedBox(height: 2),
+              const Text(
+                'Open',
+                style: TextStyle(color: primary, fontSize: 10, fontWeight: FontWeight.bold),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: textDark,
-            ),
-          ),
-          const SizedBox(height: 2),
-          const Text(
-            'Coming soon',
-            style: TextStyle(color: textGrey, fontSize: 9.5),
-          ),
-        ],
+        ),
       ),
     );
   }

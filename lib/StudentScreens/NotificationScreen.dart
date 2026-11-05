@@ -6,6 +6,8 @@ import 'package:study_mate/StudentScreens/AttandanceScreen.dart';
 import 'package:study_mate/StudentScreens/NotesScreen.dart';
 import 'package:study_mate/StudentScreens/QuizesScreen.dart';
 import 'package:study_mate/StudentScreens/TimetableScreen.dart';
+import 'package:study_mate/StudentScreens/MarksScreen.dart';
+import 'package:study_mate/Services/NotifcationServices.dart';
 
 class NotificationsScreen extends StatelessWidget {
   final Map<String, dynamic> profile;
@@ -20,6 +22,9 @@ class NotificationsScreen extends StatelessWidget {
   DateTime? _toDate(dynamic value) {
     if (value is int) {
       return DateTime.fromMillisecondsSinceEpoch(value);
+    }
+    if (value is String) {
+      return DateTime.tryParse(value);
     }
     return null;
   }
@@ -56,6 +61,8 @@ class NotificationsScreen extends StatelessWidget {
         return Icons.fact_check_rounded;
       case 'class':
         return Icons.calendar_month_rounded;
+      case 'mark':
+        return Icons.grade_rounded;
       default:
         return Icons.notifications_active_rounded;
     }
@@ -73,6 +80,8 @@ class NotificationsScreen extends StatelessWidget {
         return const Color(0xFF10B981);
       case 'class':
         return const Color(0xFF0EA5E9);
+      case 'mark':
+        return const Color(0xFF10B981);
       default:
         return primary;
     }
@@ -81,7 +90,7 @@ class NotificationsScreen extends StatelessWidget {
   Future<void> _markAsRead(String uid, String notificationId) async {
     await SupabaseDatabase.instance
         .ref('notifications/$uid/$notificationId')
-        .update({'isRead': true});
+        .update({'isRead': true, 'is_read': true});
   }
 
   void _navigateToTarget(BuildContext context, String? type) {
@@ -120,6 +129,13 @@ class NotificationsScreen extends StatelessWidget {
           MaterialPageRoute(builder: (_) => TimetableScreen(profile: profile)),
         );
         break;
+
+      case 'mark':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const MarksScreen()),
+        );
+        break;
     }
   }
 
@@ -138,7 +154,7 @@ class NotificationsScreen extends StatelessWidget {
       backgroundColor: background,
       body: Column(
         children: [
-          _header(context),
+          _header(context, uid),
           Expanded(
             child: StreamBuilder<DatabaseEvent>(
               stream: SupabaseDatabase.instance
@@ -178,10 +194,10 @@ class NotificationsScreen extends StatelessWidget {
                 }
 
                 items.sort((a, b) {
-                  final aTime = a['createdAt'];
-                  final bTime = b['createdAt'];
+                  final aTime = _toDate(a['createdAt']);
+                  final bTime = _toDate(b['createdAt']);
 
-                  if (aTime is int && bTime is int) {
+                  if (aTime != null && bTime != null) {
                     return bTime.compareTo(aTime);
                   }
 
@@ -189,7 +205,7 @@ class NotificationsScreen extends StatelessWidget {
                 });
 
                 final unreadCount = items.where((item) {
-                  return item['isRead'] != true;
+                  return item['isRead'] != true && item['is_read'] != true;
                 }).length;
 
                 if (items.isEmpty) {
@@ -213,7 +229,7 @@ class NotificationsScreen extends StatelessWidget {
                         ),
                         SizedBox(height: 6),
                         Text(
-                          'Teacher updates for you will show here.',
+                          'Updates for you will show here.',
                           style: TextStyle(color: textGrey),
                         ),
                       ],
@@ -236,7 +252,7 @@ class NotificationsScreen extends StatelessWidget {
                             ),
                           ),
                           const Spacer(),
-                          if (unreadCount > 0)
+                          if (unreadCount > 0) ...[
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -255,6 +271,27 @@ class NotificationsScreen extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            const SizedBox(width: 8),
+                            TextButton.icon(
+                              onPressed: () async {
+                                await NotificationService.markAllAsRead(uid);
+                              },
+                              icon: const Icon(Icons.done_all_rounded, size: 16, color: primary),
+                              label: const Text(
+                                'Mark all read',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: primary,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -265,13 +302,13 @@ class NotificationsScreen extends StatelessWidget {
                         itemBuilder: (context, index) {
                           final item = items[index];
                           final title = item['title']?.toString() ?? 'Update';
-                          final body = item['body']?.toString() ?? '';
+                          final body = (item['message'] ?? item['body'])?.toString() ?? '';
                           final type = item['type']?.toString();
                           final notificationId = item['notificationId']
                               .toString();
                           final time = _toDate(item['createdAt']);
                           final color = _getColor(type);
-                          final isRead = item['isRead'] == true;
+                          final isRead = item['isRead'] == true || item['is_read'] == true;
 
                           return Container(
                             margin: const EdgeInsets.only(bottom: 12),
@@ -418,7 +455,7 @@ class NotificationsScreen extends StatelessWidget {
     );
   }
 
-  Widget _header(BuildContext context) {
+  Widget _header(BuildContext context, String uid) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(

@@ -1,3 +1,4 @@
+import 'package:study_mate/Services/NotifcationServices.dart';
 import 'dart:async';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
@@ -198,6 +199,17 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         _saving = false;
         _existing = true;
       });
+      // Send notification to each student
+      for (final studentId in records.keys) {
+        final obtained = (records[studentId] as Map?)?['obtained'];
+        NotificationService.sendNotification(
+          userId: studentId,
+          title: 'Marks Published: ' + course['name'].toString(),
+          message: 'Your marks for ' + _type + ' have been published: ' + obtained.toString() + '/' + total.toString() + '.',
+          type: 'mark',
+          relatedId: _sheetId(),
+        );
+      }
       _snack('Marks saved for ${records.length} students.');
     } catch (e) {
       if (!mounted) return;

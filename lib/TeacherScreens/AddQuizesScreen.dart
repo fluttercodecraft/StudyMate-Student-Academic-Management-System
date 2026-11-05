@@ -1,3 +1,4 @@
+import 'package:study_mate/Services/NotifcationServices.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
@@ -156,6 +157,16 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
         })
             .toList(),
       });
+
+      // Send notification to students
+      NotificationService.broadcastToAudience(
+        department: '',
+        semester: '',
+        title: 'New Quiz: ' + title,
+        message: 'A new quiz has been posted for ' + course['name'].toString() + '.',
+        type: 'quiz',
+        relatedId: ref.key,
+      );
 
       if (!mounted) return;
       _snack('Quiz created.');

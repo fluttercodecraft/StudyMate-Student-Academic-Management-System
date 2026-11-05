@@ -239,6 +239,9 @@ CREATE TABLE IF NOT EXISTS public.notifications (
     user_id TEXT,
     title TEXT NOT NULL,
     message TEXT NOT NULL,
+    type TEXT DEFAULT 'general',
+    "relatedId" TEXT,
+    related_id TEXT,
     "isRead" BOOLEAN DEFAULT FALSE,
     is_read BOOLEAN DEFAULT FALSE,
     "createdAt" TIMESTAMPTZ DEFAULT NOW(),
@@ -505,6 +508,7 @@ ON public.assignment_submissions FOR SELECT
 TO authenticated
 USING (
     student_id = auth.uid()::text 
+    OR "studentId" = auth.uid()::text
     OR public.current_user_role() IN ('teacher', 'administrator', 'admin')
 );
 
@@ -512,13 +516,20 @@ DROP POLICY IF EXISTS "Students can create submissions" ON public.assignment_sub
 CREATE POLICY "Students can create submissions"
 ON public.assignment_submissions FOR INSERT
 TO authenticated
-WITH CHECK (student_id = auth.uid()::text);
+WITH CHECK (
+    student_id = auth.uid()::text 
+    OR "studentId" = auth.uid()::text
+);
 
-DROP POLICY IF EXISTS "Teachers can update submissions with grades" ON public.assignment_submissions;
-CREATE POLICY "Teachers can update submissions with grades"
+DROP POLICY IF EXISTS "Teachers and students can update submissions" ON public.assignment_submissions;
+CREATE POLICY "Teachers and students can update submissions"
 ON public.assignment_submissions FOR UPDATE
 TO authenticated
-USING (public.current_user_role() IN ('teacher', 'administrator', 'admin'));
+USING (
+    student_id = auth.uid()::text 
+    OR "studentId" = auth.uid()::text
+    OR public.current_user_role() IN ('teacher', 'administrator', 'admin')
+);
 
 -- -----------------------------------------------------------------------------
 -- 7. ATTENDANCE POLICIES
@@ -589,6 +600,7 @@ ON public.quiz_results FOR SELECT
 TO authenticated
 USING (
     student_id = auth.uid()::text 
+    OR "studentId" = auth.uid()::text
     OR public.current_user_role() IN ('teacher', 'administrator', 'admin')
 );
 
@@ -596,7 +608,20 @@ DROP POLICY IF EXISTS "Students can insert own quiz result" ON public.quiz_resul
 CREATE POLICY "Students can insert own quiz result"
 ON public.quiz_results FOR INSERT
 TO authenticated
-WITH CHECK (student_id = auth.uid()::text);
+WITH CHECK (
+    student_id = auth.uid()::text 
+    OR "studentId" = auth.uid()::text
+);
+
+DROP POLICY IF EXISTS "Students and teachers can update quiz results" ON public.quiz_results;
+CREATE POLICY "Students and teachers can update quiz results"
+ON public.quiz_results FOR UPDATE
+TO authenticated
+USING (
+    student_id = auth.uid()::text 
+    OR "studentId" = auth.uid()::text
+    OR public.current_user_role() IN ('teacher', 'administrator', 'admin')
+);
 
 -- -----------------------------------------------------------------------------
 -- 12. NOTIFICATIONS POLICIES
@@ -605,7 +630,10 @@ DROP POLICY IF EXISTS "Users can read own notifications" ON public.notifications
 CREATE POLICY "Users can read own notifications"
 ON public.notifications FOR SELECT
 TO authenticated
-USING (user_id = auth.uid()::text);
+USING (
+    user_id = auth.uid()::text 
+    OR "userId" = auth.uid()::text
+);
 
 DROP POLICY IF EXISTS "Users or teachers can insert notifications" ON public.notifications;
 CREATE POLICY "Users or teachers can insert notifications"
@@ -617,13 +645,19 @@ DROP POLICY IF EXISTS "Users can update own notifications" ON public.notificatio
 CREATE POLICY "Users can update own notifications"
 ON public.notifications FOR UPDATE
 TO authenticated
-USING (user_id = auth.uid()::text);
+USING (
+    user_id = auth.uid()::text 
+    OR "userId" = auth.uid()::text
+);
 
 DROP POLICY IF EXISTS "Users can delete own notifications" ON public.notifications;
 CREATE POLICY "Users can delete own notifications"
 ON public.notifications FOR DELETE
 TO authenticated
-USING (user_id = auth.uid()::text);
+USING (
+    user_id = auth.uid()::text 
+    OR "userId" = auth.uid()::text
+);
 
 -- -----------------------------------------------------------------------------
 -- 13. ENROLLMENTS POLICIES

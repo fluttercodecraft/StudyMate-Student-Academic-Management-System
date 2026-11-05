@@ -1,6 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:flutter/material.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
+import 'package:study_mate/Services/NotifcationServices.dart';
 import 'package:study_mate/TeacherScreens/AddAssignmentScreen.dart';
 
 class TeacherAssignmentsScreen extends StatelessWidget {
@@ -11,8 +13,11 @@ class TeacherAssignmentsScreen extends StatelessWidget {
   static const Color violet = Color(0xFF6C5CE7);
   static const Color coral = Color(0xFFFF6B5E);
 
-  DateTime? _toDate(dynamic v) =>
-      v is int ? DateTime.fromMillisecondsSinceEpoch(v) : null;
+  DateTime? _toDate(dynamic v) {
+    if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
+    if (v is String) return DateTime.tryParse(v);
+    return null;
+  }
 
   String _formatDue(BuildContext context, DateTime d) {
     const m = [
@@ -47,8 +52,7 @@ class TeacherAssignmentsScreen extends StatelessWidget {
             child: user == null
                 ? const Center(child: Text('Please log in again.'))
                 : StreamBuilder<DatabaseEvent>(
-              stream:
-              SupabaseDatabase.instance.ref('assignments').onValue,
+              stream: SupabaseDatabase.instance.ref('assignments').onValue,
               builder: (context, snap) {
                 if (snap.hasError) {
                   return _state(Icons.error_outline_rounded,
@@ -79,7 +83,7 @@ class TeacherAssignmentsScreen extends StatelessWidget {
                   final x = _toDate(a['dueDate']);
                   final y = _toDate(b['dueDate']);
                   if (x == null || y == null) return 0;
-                  return y.compareTo(x); // latest due date first
+                  return y.compareTo(x);
                 });
 
                 if (items.isEmpty) {
@@ -147,65 +151,84 @@ class TeacherAssignmentsScreen extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: coral.withValues(alpha: .18)),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: coral.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: const Icon(Icons.assignment_rounded, color: coral),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => _viewSubmissions(context, d),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
               children: [
-                Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: ink)),
-                if (course.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 3),
-                    child: Text(course,
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: coral.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.assignment_rounded, color: coral),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: ink)),
+                      if (course.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 3),
+                          child: Text(course,
+                              style: TextStyle(
+                                  fontSize: 12, color: Colors.grey.shade600)),
+                        ),
+                      const SizedBox(height: 6),
+                      Text(
+                        [
+                          if (due != null)
+                            '${isPast ? 'Was due' : 'Due'} ${_formatDue(context, due)}'
+                          else
+                            'No due date',
+                          'Tap to view submissions',
+                        ].join('  •  '),
                         style: TextStyle(
-                            fontSize: 12, color: Colors.grey.shade600)),
+                          fontSize: 11.5,
+                          color: isPast ? Colors.red.shade400 : Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
                   ),
-                const SizedBox(height: 6),
-                Text(
-                  [
-                    if (due != null)
-                      '${isPast ? 'Was due' : 'Due'} ${_formatDue(context, due)}'
-                    else
-                      'No due date',
-                  ].join('  •  '),
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: isPast ? Colors.red.shade400 : Colors.grey.shade600,
-                  ),
+                ),
+                IconButton(
+                  onPressed: () => _confirmDelete(context, id, title),
+                  icon: Icon(Icons.delete_outline_rounded,
+                      color: Colors.red.shade300),
                 ),
               ],
             ),
           ),
-          IconButton(
-            onPressed: () => _confirmDelete(context, id, title),
-            icon: Icon(Icons.delete_outline_rounded,
-                color: Colors.red.shade300),
-          ),
-        ],
+        ),
       ),
+    );
+  }
+
+  void _viewSubmissions(BuildContext context, Map<String, dynamic> assignment) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => _SubmissionsSheet(assignment: assignment),
     );
   }
 
@@ -262,6 +285,383 @@ class TeacherAssignmentsScreen extends StatelessWidget {
                     color: Colors.grey.shade600, fontSize: 13, height: 1.5)),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SubmissionsSheet extends StatefulWidget {
+  final Map<String, dynamic> assignment;
+
+  const _SubmissionsSheet({required this.assignment});
+
+  @override
+  State<_SubmissionsSheet> createState() => _SubmissionsSheetState();
+}
+
+class _SubmissionsSheetState extends State<_SubmissionsSheet> {
+  bool _loading = true;
+  List<Map<String, dynamic>> _submissions = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSubmissions();
+  }
+
+  Future<void> _loadSubmissions() async {
+    final aid = (widget.assignment['assignmentId'] ?? widget.assignment['id'])
+        ?.toString();
+    if (aid == null) return;
+
+    try {
+      final rows = await SupabaseService.client
+          .from('assignment_submissions')
+          .select()
+          .or('assignment_id.eq.$aid,assignmentId.eq.$aid');
+
+      if (mounted) {
+        setState(() {
+          _submissions = List<Map<String, dynamic>>.from(rows);
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<void> _gradeSubmission(
+      Map<String, dynamic> sub, num marks, String feedback) async {
+    final subId = sub['id']?.toString();
+    if (subId == null) return;
+
+    try {
+      await SupabaseService.client
+          .from('assignment_submissions')
+          .update({'marks': marks, 'feedback': feedback})
+          .eq('id', subId);
+
+      final studentId = (sub['student_id'] ?? sub['studentId'])?.toString();
+      if (studentId != null) {
+        await NotificationService.sendNotification(
+          userId: studentId,
+          title: 'Assignment Graded',
+          message: 'Your submission for ${widget.assignment['title']} has been graded: $marks marks.',
+          type: 'mark',
+          relatedId: subId,
+        );
+      }
+
+      _loadSubmissions();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Grade saved successfully!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to save grade: $e')),
+        );
+      }
+    }
+  }
+
+  void _showGradeDialog(Map<String, dynamic> sub) {
+    final marksCtrl =
+        TextEditingController(text: sub['marks']?.toString() ?? '');
+    final feedbackCtrl =
+        TextEditingController(text: sub['feedback']?.toString() ?? '');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: Text('Grade: ${sub['student_name'] ?? sub['studentName'] ?? 'Student'}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: marksCtrl,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Marks obtained',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: feedbackCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Feedback / Remarks',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final m = num.tryParse(marksCtrl.text.trim()) ?? 0;
+              Navigator.pop(ctx);
+              _gradeSubmission(sub, m, feedbackCtrl.text.trim());
+            },
+            child: const Text('Save Grade'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = (widget.assignment['title'] ?? 'Assignment').toString();
+
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.85,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: Column(
+        children: [
+          Container(
+            margin: const EdgeInsets.symmetric(vertical: 10),
+            width: 40,
+            height: 4,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade300,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      Text(
+                        '${_submissions.length} student submission${_submissions.length == 1 ? '' : 's'}',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close_rounded),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _submissions.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.inbox_rounded,
+                                size: 50, color: Colors.grey.shade400),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'No submissions yet',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 16),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Turned in assignments from students will appear here.',
+                              style: TextStyle(
+                                  fontSize: 13, color: Colors.grey.shade600),
+                            ),
+                          ],
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: _submissions.length,
+                        itemBuilder: (ctx, i) {
+                          final sub = _submissions[i];
+                          final studentName = (sub['student_name'] ??
+                                  sub['studentName'] ??
+                                  'Student')
+                              .toString();
+                          final text = (sub['submission_text'] ??
+                                  sub['submissionText'] ??
+                                  '')
+                              .toString();
+                          final fileName = (sub['file_name'] ??
+                                  sub['fileName'] ??
+                                  '')
+                              .toString();
+                          final marks = sub['marks'];
+
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(color: Colors.grey.shade200),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      CircleAvatar(
+                                        backgroundColor:
+                                            const Color(0xFFE8EFFF),
+                                        child: Text(
+                                          studentName.isNotEmpty
+                                              ? studentName[0].toUpperCase()
+                                              : 'S',
+                                          style: const TextStyle(
+                                            color: Color(0xFF1355D6),
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              studentName,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15,
+                                              ),
+                                            ),
+                                            if (sub['submitted_at'] != null ||
+                                                sub['submittedAt'] != null)
+                                              Text(
+                                                (sub['submitted_at'] ??
+                                                        sub['submittedAt'])
+                                                    .toString()
+                                                    .split('T')
+                                                    .first,
+                                                style: TextStyle(
+                                                  color: Colors.grey.shade500,
+                                                  fontSize: 12,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (marks != null)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFD1FAE5),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                          child: Text(
+                                            'Grade: $marks',
+                                            style: const TextStyle(
+                                              color: Color(0xFF059669),
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  if (text.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    Text(
+                                      text,
+                                      style: TextStyle(
+                                        color: Colors.grey.shade800,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ],
+                                  if (fileName.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 6),
+                                      decoration: BoxDecoration(
+                                        color: Colors.grey.shade100,
+                                        borderRadius:
+                                            BorderRadius.circular(8),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(Icons.attach_file,
+                                              size: 16),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            child: Text(
+                                              fileName,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 12),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: OutlinedButton.icon(
+                                      onPressed: () => _showGradeDialog(sub),
+                                      icon: const Icon(Icons.grade_rounded,
+                                          size: 16),
+                                      label: Text(marks == null
+                                          ? 'Assign Grade'
+                                          : 'Update Grade'),
+                                      style: OutlinedButton.styleFrom(
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+          ),
+        ],
       ),
     );
   }

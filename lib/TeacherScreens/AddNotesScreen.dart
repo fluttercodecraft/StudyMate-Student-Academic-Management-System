@@ -1,3 +1,4 @@
+import 'package:study_mate/Services/NotifcationServices.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
@@ -245,6 +246,16 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
       };
 
       await SupabaseDatabase.instance.ref().update(updates);
+      // Send notification to students
+      NotificationService.broadcastToAudience(
+        department: _dept,
+        semester: _sem,
+        section: _section,
+        title: 'New Study Notes: ' + title,
+        message: 'New notes published for ' + course['name'].toString() + '.',
+        type: 'note',
+        relatedId: id,
+      );
 
       if (!mounted) return;
 

@@ -1,3 +1,4 @@
+import 'package:study_mate/Services/NotifcationServices.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
@@ -168,6 +169,15 @@ class _AddClassScreenState extends State<AddClassScreen> {
       }
 
       await root.update(updates);
+      // Send notification to students
+      NotificationService.broadcastToAudience(
+        semester: _sem,
+        department: _dept,
+        section: _section,
+        title: 'New Class Scheduled: ' + course['name'].toString(),
+        message: 'A new class session has been scheduled in room ' + _roomCtrl.text.trim() + '.',
+        type: 'class',
+      );
 
       if (!mounted) return;
       _snack(_weeks == 1

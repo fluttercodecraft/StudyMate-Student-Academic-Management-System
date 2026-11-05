@@ -6,11 +6,11 @@ import 'package:study_mate/TeacherScreens/Addcourcesscreen.dart';
 import 'package:study_mate/TeacherScreens/AddAssignmentScreen.dart';
 import 'package:study_mate/TeacherScreens/AddClassScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherAssignementScreen.dart';
-import 'package:study_mate/TeacherScreens/TeacherClassScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherMarksScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherClassesScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherNotesScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherQuizesScreen.dart';
+import 'package:study_mate/StudentScreens/NotificationScreen.dart';
 
 class TeacherDashboard extends StatelessWidget {
   const TeacherDashboard({super.key});
@@ -137,7 +137,7 @@ class TeacherDashboard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: IconButton(
-                      onPressed: () => _comingSoon(context, 'Notifications'),
+                      onPressed: () => _open(context, const NotificationsScreen()),
                       icon: const Icon(
                         Icons.notifications_none_rounded,
                         color: Colors.white,

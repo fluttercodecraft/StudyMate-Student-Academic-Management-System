@@ -13,8 +13,16 @@ class TimetableScreen extends StatelessWidget {
   static const Color textDark = Color(0xFF1F2937);
   static const Color textGrey = Color(0xFF6B7280);
 
-  DateTime? _toDate(dynamic v) =>
-      v is int ? DateTime.fromMillisecondsSinceEpoch(v) : null;
+  DateTime? _toDate(dynamic v) {
+    if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
+    if (v is double) return DateTime.fromMillisecondsSinceEpoch(v.toInt());
+    if (v is String) {
+      final parsedInt = int.tryParse(v);
+      if (parsedInt != null) return DateTime.fromMillisecondsSinceEpoch(parsedInt);
+      return DateTime.tryParse(v);
+    }
+    return null;
+  }
 
   String _dayLabel(DateTime d) {
     final now = DateTime.now();

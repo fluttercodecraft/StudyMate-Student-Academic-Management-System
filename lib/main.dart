@@ -1,38 +1,46 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-
+import 'package:study_mate/core/services/supabase_service.dart';
+import 'package:study_mate/Services/NotifcationServices.dart';
 import 'package:study_mate/AuthScreens/LoginScreen.dart';
 import 'package:study_mate/StudentScreens/NotesScreen.dart';
 import 'package:study_mate/StudentScreens/StudentDashboardScreen.dart';
 import 'package:study_mate/StudentScreens/Studentprofilescreen.dart';
-
 import 'package:study_mate/TeacherScreens/Addcourcesscreen.dart';
 import 'package:study_mate/TeacherScreens/MyCourcesScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherAssignementScreen.dart';
-import 'package:study_mate/TeacherScreens/TeacherClassScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherClassesScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherDashboard.dart';
 import 'package:study_mate/TeacherScreens/TeacherMarksScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherNotesScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherQuizesScreen.dart';
-
 import 'package:study_mate/splashScreen/splashScreen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Load environment variables
-  await dotenv.load(fileName: ".env");
+  // Load environment variables safely
+  try {
+    await dotenv.load(fileName: ".env");
+  } catch (e) {
+    debugPrint('Notice: .env not loaded or missing: $e');
+  }
 
   // Initialize Supabase
-  await Supabase.initialize(
-    url: dotenv.env['SUPABASE_URL']!,
-    anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
-  );
+  try {
+    await SupabaseService.initialize();
+  } catch (e) {
+    debugPrint('Supabase initialization notice: $e');
+  }
 
-  // Start StudyMate
+  // Initialize notifications
+  try {
+    await NotificationService.initialize();
+  } catch (e) {
+    debugPrint('Notification initialization notice: $e');
+  }
+
   runApp(const StudyMateApp());
 }
 

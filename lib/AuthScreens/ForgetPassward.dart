@@ -32,14 +32,15 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       Navigator.pop(context);
     } on AuthException catch (e) {
       String message = 'Failed to send reset link';
+      final msg = e.message.toLowerCase();
+      final code = e.code?.toLowerCase() ?? '';
 
-      switch (e.code) {
-        case 'user-not-found':
-          message = 'No account registered with this email';
-          break;
-        case 'invalid-email':
-          message = 'Please enter a valid email address';
-          break;
+      if (code == 'user-not-found' || msg.contains('not found')) {
+        message = 'No account registered with this email';
+      } else if (code == 'invalid-email' || msg.contains('valid email')) {
+        message = 'Please enter a valid email address';
+      } else if (e.message.isNotEmpty) {
+        message = e.message;
       }
 
       _showMessage(message);

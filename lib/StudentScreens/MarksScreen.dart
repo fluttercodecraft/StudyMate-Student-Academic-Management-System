@@ -79,17 +79,19 @@ class MarksScreen extends StatelessWidget {
                       final mine =
                       (sheet['records'] as Map)[user.uid] as Map;
                       final obtained = mine['obtained'];
-                      final total = sheet['totalMarks'];
+                      final total = sheet['totalMarks'] ?? sheet['total_marks'];
+                      final oNum = obtained is num ? obtained : num.tryParse(obtained.toString());
+                      final tNum = total is num ? total : num.tryParse(total.toString());
 
-                      if (obtained is num && total is num && total > 0) {
+                      if (oNum != null && tNum != null && tNum > 0) {
                         results.add({
                           'course':
-                          (sheet['courseName'] ?? 'Course').toString(),
+                          (sheet['courseName'] ?? sheet['course_name'] ?? 'Course').toString(),
                           'type': (sheet['type'] ?? 'Assessment').toString(),
                           'title': (sheet['title'] ?? '').toString(),
-                          'obtained': obtained,
-                          'total': total,
-                          'updatedAt': sheet['updatedAt'],
+                          'obtained': oNum,
+                          'total': tNum,
+                          'updatedAt': sheet['updatedAt'] ?? sheet['updated_at'],
                         });
                       }
                     }

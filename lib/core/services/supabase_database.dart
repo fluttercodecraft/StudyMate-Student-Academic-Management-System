@@ -84,7 +84,64 @@ class SupabaseDatabaseRef {
 
     final collection = segments[0];
 
-    // Table name mapping
+    // Special case 1: Notifications
+    if (collection == 'notifications') {
+      if (segments.length == 1) {
+        return {'type': 'collection', 'table': 'notifications'};
+      } else if (segments.length == 2) {
+        return {
+          'type': 'user_notifications',
+          'table': 'notifications',
+          'userId': segments[1]
+        };
+      } else {
+        return {
+          'type': 'user_notification_doc',
+          'table': 'notifications',
+          'userId': segments[1],
+          'id': segments[2]
+        };
+      }
+    }
+
+    // Special case 2: Quiz Results
+    if (collection == 'quizResults') {
+      if (segments.length == 1) {
+        return {'type': 'quiz_results_all', 'table': 'quiz_results'};
+      } else if (segments.length == 2) {
+        return {
+          'type': 'quiz_results_for_quiz',
+          'table': 'quiz_results',
+          'quizId': segments[1]
+        };
+      } else {
+        return {
+          'type': 'quiz_result_item',
+          'table': 'quiz_results',
+          'quizId': segments[1],
+          'studentId': segments[2]
+        };
+      }
+    }
+
+    // Special case 3: Note Files
+    if (collection == 'noteFiles') {
+      if (segments.length >= 3 && segments[2] == 'data') {
+        return {
+          'type': 'note_file_data',
+          'table': 'notes',
+          'id': segments[1]
+        };
+      } else if (segments.length >= 2) {
+        return {
+          'type': 'note_file_doc',
+          'table': 'notes',
+          'id': segments[1]
+        };
+      }
+    }
+
+    // Standard table name mapping
     String table;
     switch (collection) {
       case 'users':
@@ -108,17 +165,8 @@ class SupabaseDatabaseRef {
       case 'notes':
         table = 'notes';
         break;
-      case 'noteFiles':
-        table = 'notes';
-        break;
       case 'quizzes':
         table = 'quizzes';
-        break;
-      case 'quizResults':
-        table = 'quiz_results';
-        break;
-      case 'notifications':
-        table = 'notifications';
         break;
       case 'departments':
         table = 'departments';
@@ -186,7 +234,57 @@ class SupabaseDatabaseRef {
     final type = resolved['type'];
 
     try {
-      if (type == 'collection') {
+      if (type == 'user_notifications') {
+        final String userId = resolved['userId'];
+        final rows = await _client
+            .from('notifications')
+            .select()
+            .or('userId.eq.$userId,user_id.eq.$userId');
+        final map = <String, dynamic>{};
+        for (final row in rows) {
+          if (row is Map) {
+            final id = (row['id'] ?? row['notificationId'])?.toString();
+            if (id != null) map[id] = Map<String, dynamic>.from(row);
+          }
+        }
+        return SupabaseDataSnapshot(map.isEmpty ? null : map, userId);
+      } else if (type == 'quiz_results_all') {
+        final rows = await _client.from('quiz_results').select();
+        final map = <String, dynamic>{};
+        for (final row in rows) {
+          if (row is Map) {
+            final qId = (row['quizId'] ?? row['quiz_id'])?.toString();
+            final sId = (row['studentId'] ?? row['student_id'])?.toString();
+            if (qId != null && sId != null) {
+              map.putIfAbsent(qId, () => <String, dynamic>{});
+              (map[qId] as Map)[sId] = Map<String, dynamic>.from(row);
+            }
+          }
+        }
+        return SupabaseDataSnapshot(map.isEmpty ? null : map, 'quizResults');
+      } else if (type == 'quiz_result_item') {
+        final String qId = resolved['quizId'];
+        final String sId = resolved['studentId'];
+        final rows = await _client
+            .from('quiz_results')
+            .select()
+            .or('id.eq.${qId}_$sId,quizId.eq.$qId');
+        final match = rows
+            .where((r) =>
+                (r['studentId'] ?? r['student_id'])?.toString() == sId)
+            .firstOrNull;
+        return SupabaseDataSnapshot(
+            match != null ? Map<String, dynamic>.from(match) : null, sId);
+      } else if (type == 'note_file_data') {
+        final String docId = resolved['id'];
+        final rows = await _client.from('notes').select().eq('id', docId);
+        if (rows.isNotEmpty && rows.first is Map) {
+          final row = rows.first as Map;
+          final data = row['fileData'] ?? row['file_data'] ?? row['data'];
+          return SupabaseDataSnapshot(data, 'data');
+        }
+        return SupabaseDataSnapshot(null, 'data');
+      } else if (type == 'collection') {
         final String table = resolved['table'];
         final List<dynamic> rows = await _client.from(table).select();
         final map = <String, dynamic>{};
@@ -204,7 +302,7 @@ class SupabaseDatabaseRef {
           }
         }
         return SupabaseDataSnapshot(map.isEmpty ? null : map, key);
-      } else if (type == 'document') {
+      } else if (type == 'document' || type == 'user_notification_doc') {
         final String table = resolved['table'];
         final String docId = resolved['id'];
 
@@ -271,6 +369,50 @@ class SupabaseDatabaseRef {
     final cleaned = _cleanPayload(value);
 
     try {
+      if (type == 'quiz_result_item') {
+        final String qId = resolved['quizId'];
+        final String sId = resolved['studentId'];
+        if (cleaned is Map<String, dynamic>) {
+          final payload = Map<String, dynamic>.from(cleaned);
+          payload['id'] = '${qId}_$sId';
+          payload['quizId'] = qId;
+          payload['quiz_id'] = qId;
+          payload['studentId'] = sId;
+          payload['student_id'] = sId;
+          await _client.from('quiz_results').upsert(payload);
+        }
+        return;
+      }
+
+      if (type == 'note_file_doc') {
+        final String docId = resolved['id'];
+        if (cleaned is Map<String, dynamic>) {
+          final payload = Map<String, dynamic>.from(cleaned);
+          final fileData = payload['data'] ?? payload['fileData'];
+          await _client.from('notes').update({
+            if (fileData != null) 'fileData': fileData,
+            if (fileData != null) 'file_data': fileData,
+            if (payload.containsKey('fileName')) 'fileName': payload['fileName'],
+            if (payload.containsKey('fileName')) 'file_name': payload['fileName'],
+            if (payload.containsKey('size')) 'fileSize': payload['size'],
+          }).eq('id', docId);
+        }
+        return;
+      }
+
+      if (type == 'user_notification_doc') {
+        final String docId = resolved['id'];
+        final String userId = resolved['userId'];
+        if (cleaned is Map<String, dynamic>) {
+          final payload = Map<String, dynamic>.from(cleaned);
+          payload['id'] = docId;
+          payload['userId'] = userId;
+          payload['user_id'] = userId;
+          await _client.from('notifications').upsert(payload);
+        }
+        return;
+      }
+
       if (type == 'document') {
         final String table = resolved['table'];
         final String docId = resolved['id'];
@@ -278,6 +420,13 @@ class SupabaseDatabaseRef {
         if (cleaned is Map<String, dynamic>) {
           final payload = Map<String, dynamic>.from(cleaned);
           payload['id'] = docId;
+          if (table == 'attendance') {
+            payload['sessionId'] = docId;
+            payload['session_id'] = docId;
+          } else if (table == 'marks') {
+            payload['sheetId'] = docId;
+            payload['sheet_id'] = docId;
+          }
           await _client.from(table).upsert(payload);
         }
       } else if (type == 'field_or_subdoc') {
@@ -321,11 +470,20 @@ class SupabaseDatabaseRef {
           if (entry.value == null) {
             await subRef.remove();
           } else if (entry.value is Map) {
-            await subRef.update(Map<String, dynamic>.from(entry.value as Map));
+            await subRef.set(Map<String, dynamic>.from(entry.value as Map));
           } else {
             await subRef.set(entry.value);
           }
         }
+        return;
+      }
+
+      if (type == 'user_notification_doc') {
+        final String docId = resolved['id'];
+        await _client
+            .from('notifications')
+            .update(cleaned)
+            .eq('id', docId);
         return;
       }
 
@@ -359,6 +517,12 @@ class SupabaseDatabaseRef {
     final type = resolved['type'];
 
     try {
+      if (type == 'user_notification_doc') {
+        final String docId = resolved['id'];
+        await _client.from('notifications').delete().eq('id', docId);
+        return;
+      }
+
       if (type == 'document') {
         final String table = resolved['table'];
         final String docId = resolved['id'];
@@ -376,10 +540,18 @@ class SupabaseDatabaseRef {
         } else {
           await _client.from(table).delete().eq('id', docId);
         }
-      } else if (type == 'nested') {
+      } else if (type == 'nested' || type == 'quiz_result_item') {
         final String table = resolved['table'];
-        final String qId = resolved['id'];
-        await _client.from(table).delete().eq('quizId', qId);
+        final String qId = resolved['quizId'] ?? resolved['id'];
+        final String? sId = resolved['studentId'] ?? resolved['subId'];
+        if (sId != null) {
+          await _client
+              .from(table)
+              .delete()
+              .or('id.eq.${qId}_$sId,and(quizId.eq.$qId,studentId.eq.$sId)');
+        } else {
+          await _client.from(table).delete().eq('quizId', qId);
+        }
       }
     } catch (e) {
       debugPrint('SupabaseDatabaseRef.remove error on path "$path": $e');
@@ -411,7 +583,37 @@ class SupabaseDatabaseRef {
         sub = stream.listen((rows) {
           if (controller.isClosed) return;
 
-          if (type == 'collection') {
+          if (type == 'user_notifications') {
+            final String userId = resolved['userId'];
+            final map = <String, dynamic>{};
+            for (final row in rows) {
+              final target = (row['userId'] ?? row['user_id'])?.toString();
+              if (target == userId) {
+                final id = (row['id'] ?? row['notificationId'])?.toString();
+                if (id != null) map[id] = Map<String, dynamic>.from(row);
+              }
+            }
+            controller.add(
+              SupabaseDatabaseEvent(
+                SupabaseDataSnapshot(map.isEmpty ? null : map, userId),
+              ),
+            );
+          } else if (type == 'quiz_results_all') {
+            final map = <String, dynamic>{};
+            for (final row in rows) {
+              final qId = (row['quizId'] ?? row['quiz_id'])?.toString();
+              final sId = (row['studentId'] ?? row['student_id'])?.toString();
+              if (qId != null && sId != null) {
+                map.putIfAbsent(qId, () => <String, dynamic>{});
+                (map[qId] as Map)[sId] = Map<String, dynamic>.from(row);
+              }
+            }
+            controller.add(
+              SupabaseDatabaseEvent(
+                SupabaseDataSnapshot(map.isEmpty ? null : map, 'quizResults'),
+              ),
+            );
+          } else if (type == 'collection') {
             final map = <String, dynamic>{};
             for (final row in rows) {
               final id = (row['id'] ??
@@ -462,7 +664,7 @@ class SupabaseDatabaseRef {
   }
 }
 
-/// StudyMate Supabase Realtime Database client
+/// Compatibility class replacing FirebaseDatabase
 class SupabaseDatabase {
   SupabaseDatabase._();
   static final SupabaseDatabase instance = SupabaseDatabase._();
