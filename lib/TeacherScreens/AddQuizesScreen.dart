@@ -162,8 +162,8 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
       NotificationService.broadcastToAudience(
         department: '',
         semester: '',
-        title: 'New Quiz: ' + title,
-        message: 'A new quiz has been posted for ' + course['name'].toString() + '.',
+        title: 'New Quiz: $title',
+        message: 'A new quiz has been posted for ${course['name']}.',
         type: 'quiz',
         relatedId: ref.key,
       );

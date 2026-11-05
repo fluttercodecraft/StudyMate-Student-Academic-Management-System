@@ -10,6 +10,7 @@ import 'package:study_mate/StudentScreens/Studentprofilescreen.dart';
 import 'package:study_mate/TeacherScreens/Addcourcesscreen.dart';
 import 'package:study_mate/TeacherScreens/MyCourcesScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherAssignementScreen.dart';
+import 'package:study_mate/TeacherScreens/TeacherAtendanceScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherClassesScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherDashboard.dart';
 import 'package:study_mate/TeacherScreens/TeacherMarksScreen.dart';

@@ -204,8 +204,8 @@ class _TeacherMarksScreenState extends State<TeacherMarksScreen> {
         final obtained = (records[studentId] as Map?)?['obtained'];
         NotificationService.sendNotification(
           userId: studentId,
-          title: 'Marks Published: ' + course['name'].toString(),
-          message: 'Your marks for ' + _type + ' have been published: ' + obtained.toString() + '/' + total.toString() + '.',
+          title: 'Marks Published: ${course['name']}',
+          message: 'Your marks for $_type have been published: $obtained/$total.',
           type: 'mark',
           relatedId: _sheetId(),
         );

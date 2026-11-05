@@ -7,6 +7,7 @@ import 'package:study_mate/TeacherScreens/AddAssignmentScreen.dart';
 import 'package:study_mate/TeacherScreens/AddClassScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherAssignementScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherMarksScreen.dart';
+import 'package:study_mate/TeacherScreens/TeacherAtendanceScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherClassesScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherNotesScreen.dart';
 import 'package:study_mate/TeacherScreens/TeacherQuizesScreen.dart';
@@ -29,11 +30,7 @@ class TeacherDashboard extends StatelessWidget {
     return 'Good evening';
   }
 
-  void _comingSoon(BuildContext context, String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('$feature is coming soon.')));
-  }
+
 
   void _open(BuildContext context, Widget screen) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));

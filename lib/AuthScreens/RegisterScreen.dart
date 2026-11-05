@@ -52,18 +52,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
-  String _authMessage(String code) {
-    switch (code) {
-      case 'email-already-in-use':
-        return 'This email is already registered. Try logging in.';
-      case 'invalid-email':
-        return 'Please enter a valid email address.';
-      case 'weak-password':
-        return 'Password is too weak. Use at least 6 characters.';
-      case 'network-request-failed':
-        return 'No internet connection.';
-      default:
-        return 'Registration failed ($code).';
+  String _authMessage(AuthException e) {
+    final msg = e.message.toLowerCase();
+    final code = e.code?.toLowerCase() ?? '';
+
+    if (code == 'email-already-in-use' ||
+        msg.contains('already registered') ||
+        msg.contains('already in use')) {
+      return 'This email is already registered. Try logging in.';
+    } else if (code == 'invalid-email' || msg.contains('valid email')) {
+      return 'Please enter a valid email address.';
+    } else if (code == 'weak-password' ||
+        msg.contains('weak') ||
+        msg.contains('at least 6 characters')) {
+      return 'Password is too weak. Use at least 6 characters.';
+    } else if (code == 'network-request-failed' ||
+        msg.contains('network') ||
+        msg.contains('connection')) {
+      return 'No internet connection.';
+    } else if (e.message.trim().isNotEmpty) {
+      return e.message.trim();
+    } else {
+      return 'Registration failed. Please try again.';
     }
   }
 

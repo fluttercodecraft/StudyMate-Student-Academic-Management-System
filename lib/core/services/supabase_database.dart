@@ -242,23 +242,19 @@ class SupabaseDatabaseRef {
             .or('userId.eq.$userId,user_id.eq.$userId');
         final map = <String, dynamic>{};
         for (final row in rows) {
-          if (row is Map) {
-            final id = (row['id'] ?? row['notificationId'])?.toString();
-            if (id != null) map[id] = Map<String, dynamic>.from(row);
-          }
+          final id = (row['id'] ?? row['notificationId'])?.toString();
+          if (id != null) map[id] = Map<String, dynamic>.from(row);
         }
         return SupabaseDataSnapshot(map.isEmpty ? null : map, userId);
       } else if (type == 'quiz_results_all') {
         final rows = await _client.from('quiz_results').select();
         final map = <String, dynamic>{};
         for (final row in rows) {
-          if (row is Map) {
-            final qId = (row['quizId'] ?? row['quiz_id'])?.toString();
-            final sId = (row['studentId'] ?? row['student_id'])?.toString();
-            if (qId != null && sId != null) {
-              map.putIfAbsent(qId, () => <String, dynamic>{});
-              (map[qId] as Map)[sId] = Map<String, dynamic>.from(row);
-            }
+          final qId = (row['quizId'] ?? row['quiz_id'])?.toString();
+          final sId = (row['studentId'] ?? row['student_id'])?.toString();
+          if (qId != null && sId != null) {
+            map.putIfAbsent(qId, () => <String, dynamic>{});
+            (map[qId] as Map)[sId] = Map<String, dynamic>.from(row);
           }
         }
         return SupabaseDataSnapshot(map.isEmpty ? null : map, 'quizResults');
@@ -278,8 +274,8 @@ class SupabaseDatabaseRef {
       } else if (type == 'note_file_data') {
         final String docId = resolved['id'];
         final rows = await _client.from('notes').select().eq('id', docId);
-        if (rows.isNotEmpty && rows.first is Map) {
-          final row = rows.first as Map;
+        if (rows.isNotEmpty) {
+          final row = rows.first;
           final data = row['fileData'] ?? row['file_data'] ?? row['data'];
           return SupabaseDataSnapshot(data, 'data');
         }
@@ -390,8 +386,10 @@ class SupabaseDatabaseRef {
           final payload = Map<String, dynamic>.from(cleaned);
           final fileData = payload['data'] ?? payload['fileData'];
           await _client.from('notes').update({
-            if (fileData != null) 'fileData': fileData,
-            if (fileData != null) 'file_data': fileData,
+            if (fileData != null) ...{
+              'fileData': fileData,
+              'file_data': fileData,
+            },
             if (payload.containsKey('fileName')) 'fileName': payload['fileName'],
             if (payload.containsKey('fileName')) 'file_name': payload['fileName'],
             if (payload.containsKey('size')) 'fileSize': payload['size'],

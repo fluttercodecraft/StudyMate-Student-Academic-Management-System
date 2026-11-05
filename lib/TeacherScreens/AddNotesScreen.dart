@@ -172,7 +172,11 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
       return;
     }
 
-    if (_dept == null || _sem == null || _section == null) {
+    final dept = _dept;
+    final sem = _sem;
+    final section = _section;
+
+    if (dept == null || sem == null || section == null) {
       _snack('Please choose department, semester and section.');
       return;
     }
@@ -227,9 +231,9 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
           'content': content,
           'courseId': _courseId,
           'courseName': course['name'],
-          'department': _dept,
-          'semester': _sem,
-          'section': _section,
+          'department': dept,
+          'semester': sem,
+          'section': section,
           'teacherId': user.uid,
           'teacherName': teacherName,
           'createdAt': ServerValue.timestamp,
@@ -248,11 +252,11 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
       await SupabaseDatabase.instance.ref().update(updates);
       // Send notification to students
       NotificationService.broadcastToAudience(
-        department: _dept,
-        semester: _sem,
-        section: _section,
-        title: 'New Study Notes: ' + title,
-        message: 'New notes published for ' + course['name'].toString() + '.',
+        department: dept,
+        semester: sem.toString(),
+        section: section,
+        title: 'New Study Notes: $title',
+        message: 'New notes published for ${course['name']}.',
         type: 'note',
         relatedId: id,
       );

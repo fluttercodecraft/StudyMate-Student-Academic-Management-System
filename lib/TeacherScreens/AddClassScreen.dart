@@ -109,8 +109,11 @@ class _AddClassScreenState extends State<AddClassScreen> {
   }
 
   Future<void> _save() async {
+    final dept = _dept;
+    final sem = _sem;
+    final section = _section;
     if (_courseId == null) return _snack('Please select a course.');
-    if (_dept == null || _sem == null || _section == null) {
+    if (dept == null || sem == null || section == null) {
       return _snack('Please choose department, semester and section.');
     }
     if (_date == null) return _snack('Please choose the date.');
@@ -158,9 +161,9 @@ class _AddClassScreenState extends State<AddClassScreen> {
           'subject': course['name'],
           'teacher': teacher,
           'room': _roomCtrl.text.trim(),
-          'department': _dept,
-          'semester': _sem,
-          'section': _section,
+          'department': dept,
+          'semester': sem,
+          'section': section,
           'startAt': start.millisecondsSinceEpoch,
           'endAt': end.millisecondsSinceEpoch,
           'teacherId': user.uid,
@@ -171,11 +174,11 @@ class _AddClassScreenState extends State<AddClassScreen> {
       await root.update(updates);
       // Send notification to students
       NotificationService.broadcastToAudience(
-        semester: _sem,
-        department: _dept,
-        section: _section,
-        title: 'New Class Scheduled: ' + course['name'].toString(),
-        message: 'A new class session has been scheduled in room ' + _roomCtrl.text.trim() + '.',
+        semester: sem.toString(),
+        department: dept,
+        section: section,
+        title: 'New Class Scheduled: ${course['name']}',
+        message: 'A new class session has been scheduled in room ${_roomCtrl.text.trim()}.',
         type: 'class',
       );
 
