@@ -131,6 +131,8 @@ class _LoginScreenState extends State<LoginScreen> {
           );
           break;
         case 'teacher':
+        case 'admin':
+        case 'administrator':
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
@@ -148,38 +150,55 @@ class _LoginScreenState extends State<LoginScreen> {
           break;
       }
     } on AuthException catch (e) {
-      String message = 'Login failed.';
-      switch (e.code) {
-        case 'user-not-found':
-          message = 'No account found with this email.';
-          break;
-        case 'wrong-password':
-          message = 'Incorrect password.';
-          break;
-        case 'invalid-email':
-          message = 'Please enter a valid email address.';
-          break;
-        case 'invalid-credential':
-          message = 'Invalid email or password.';
-          break;
-        case 'user-disabled':
-          message = 'This account has been disabled.';
-          break;
-        case 'too-many-requests':
-          message = 'Too many attempts. Please try again in a few minutes.';
-          break;
-        case 'network-request-failed':
-          message = 'Network error. Please check your internet connection.';
-          break;
-        default:
-          message = e.message;
+      final String msg = e.message.toLowerCase();
+      String message;
+
+      if (msg.contains('invalid login credentials') ||
+          msg.contains('invalid credentials') ||
+          msg.contains('invalid password') ||
+          msg.contains('invalid email or password')) {
+        message = 'Invalid email or password. Please try again.';
+      } else if (msg.contains('email not confirmed') ||
+          msg.contains('not confirmed') ||
+          msg.contains('unconfirmed')) {
+        message =
+            'Your email is not confirmed. Please check your inbox to verify your account.';
+      } else if (msg.contains('user not found') ||
+          msg.contains('no user found')) {
+        message = 'No account found with this email.';
+      } else if (msg.contains('too many requests') ||
+          msg.contains('rate limit') ||
+          msg.contains('over_email_send_rate_limit') ||
+          msg.contains('over_request_rate_limit')) {
+        message = 'Too many attempts. Please try again in a few minutes.';
+      } else if (msg.contains('network') ||
+          msg.contains('connection') ||
+          msg.contains('timeout') ||
+          msg.contains('socket') ||
+          msg.contains('clientexception') ||
+          msg.contains('failed host lookup')) {
+        message = 'Network error. Please check your internet connection.';
+      } else if (e.message.trim().isNotEmpty) {
+        message = e.message.trim();
+      } else {
+        message = 'Login failed. Please check your credentials and try again.';
       }
 
       _showMessage(message, isSuccess: false);
     } catch (e) {
       debugPrint('Login error: $e');
-      _showMessage('An unexpected error occurred. Please try again.',
-          isSuccess: false);
+      final String errStr = e.toString().toLowerCase();
+      if (errStr.contains('socket') ||
+          errStr.contains('network') ||
+          errStr.contains('clientexception') ||
+          errStr.contains('failed host lookup') ||
+          errStr.contains('connection')) {
+        _showMessage('Network error. Please check your internet connection.',
+            isSuccess: false);
+      } else {
+        _showMessage('An unexpected error occurred. Please try again.',
+            isSuccess: false);
+      }
     } finally {
       if (mounted) {
         setState(() {
