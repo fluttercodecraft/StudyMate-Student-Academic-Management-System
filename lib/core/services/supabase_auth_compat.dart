@@ -86,10 +86,12 @@ class SupabaseAuthCompat {
   Future<SupabaseUserCredential> createUserWithEmailAndPassword({
     required String email,
     required String password,
+    Map<String, dynamic>? data,
   }) async {
     final response = await SupabaseService.client.auth.signUp(
       email: email,
       password: password,
+      data: data,
     );
     if (response.user == null) {
       throw const sb.AuthException('Could not create user account');
