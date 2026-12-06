@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../core/services/supabase_service.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
 
 class AuthService {
   final SupabaseClient _client = SupabaseService.client;

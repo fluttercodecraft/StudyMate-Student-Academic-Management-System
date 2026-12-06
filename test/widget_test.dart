@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:study_mate/AuthScreens/LoginScreen.dart';
+import 'package:study_mate/features/auth/screens/login_screen.dart';
 import 'package:study_mate/main.dart';
-import 'package:study_mate/splashScreen/splashScreen.dart';
+import 'package:study_mate/features/splash/splash_screen.dart';
 
 
 void main() {
