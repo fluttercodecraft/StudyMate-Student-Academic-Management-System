@@ -3,59 +3,79 @@ import 'package:study_mate/core/constants/app_constants.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/file_helper.dart';
 import 'package:study_mate/core/widgets/custom_dropdown.dart';
+import 'package:study_mate/data/department_data.dart';
+import 'package:study_mate/models/user_model.dart';
 
-/// Academic data helpers for departments, semesters, and sections.
+/// Academic helpers reading the active department list from [DepartmentData].
 class Academic {
-  static const List<String> departments = [
-    'Computer Science',
-    'Software Engineering',
-    'Information Technology',
-    'Electrical Engineering',
-    'Mechanical Engineering',
-    'Civil Engineering',
-    'Business Administration',
-    'Mathematics',
-    'Physics',
-  ];
+  static List<String> get departments =>
+      DepartmentData.instance.getDepartmentNames();
 
   static const List<int> semesters = AppConstants.defaultSemesters;
 
   static const List<String> sections = AppConstants.defaultSections;
 
-  /// "Computer Science • Sem 3 • Sec A"
-  static String label(Map<dynamic, dynamic> data) {
-    final d = data['department']?.toString() ?? '';
-    final s = data['semester']?.toString() ?? '';
-    final c = data['section']?.toString() ?? '';
+  /// "Computer Software Engineering • Sem 3 • Sec A"
+  static String labelFromValues({
+    String? department,
+    Object? semester,
+    String? section,
+  }) {
+    final d = department?.trim() ?? '';
+    final s = semester?.toString().trim() ?? '';
+    final c = section?.trim() ?? '';
     return [
       if (d.isNotEmpty) d,
       if (s.isNotEmpty) 'Sem $s',
       if (c.isNotEmpty) 'Sec $c',
     ].join(' • ');
   }
+
+  /// Backward-compatible label helper accepting either a [UserModel] or map.
+  static String label(dynamic data) {
+    if (data is UserModel) {
+      return labelFromValues(
+        department: data.department,
+        semester: data.semester,
+        section: data.section,
+      );
+    }
+    if (data is Map) {
+      return labelFromValues(
+        department: data['department']?.toString(),
+        semester: data['semester'],
+        section: data['section']?.toString(),
+      );
+    }
+    return '';
+  }
 }
 
-/// Backward-compatible wrapper delegating to [FileHelper.formatSize].
+/// Backward-compatible alias delegating to [FileHelper.formatSize].
 String formatFileSize(int bytes) => FileHelper.formatSize(bytes);
 
-/// True when the profile (student) belongs to the class's section.
-bool matchesAcademic(Map<dynamic, dynamic> cls, Map<dynamic, dynamic> profile) {
-  final dept = cls['department']?.toString() ?? '';
-  if (dept.isEmpty) return true;
+/// True when the student belongs to the item's academic section.
+bool matchesAcademicFields({
+  required String department,
+  required int semester,
+  required String section,
+  required UserModel? student,
+}) {
+  if (department.isEmpty) return true;
+  if (student == null) return true;
 
-  return profile['department']?.toString() == dept &&
-      profile['semester']?.toString() == cls['semester']?.toString() &&
-      (profile['section']?.toString().toUpperCase() ?? '') ==
-          (cls['section']?.toString().toUpperCase() ?? '');
+  return (student.department ?? '') == department &&
+      student.semester == semester &&
+      (student.section ?? '').toUpperCase() == section.toUpperCase();
 }
 
-bool hasAcademicProfile(Map<dynamic, dynamic> data) {
-  bool filled(String k) => (data[k]?.toString() ?? '').isNotEmpty;
-  return filled('department') && filled('semester') && filled('section');
+bool hasAcademicUser(UserModel user) {
+  return (user.department ?? '').isNotEmpty &&
+      user.semester != null &&
+      (user.section ?? '').isNotEmpty;
 }
 
 /// Department + Semester + Section dropdowns.
-/// Used in registration, profile editing, classes, marks, notes, and attendance.
 class AcademicPicker extends StatelessWidget {
   final String? department;
   final int? semester;

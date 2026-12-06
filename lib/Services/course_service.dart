@@ -1,41 +1,33 @@
-import 'package:study_mate/core/services/supabase_database.dart';
+import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/models/course.dart';
 
+/// Frontend course service delegating to [AppDataStore].
 class CourseService {
-  final SupabaseDatabaseRef _coursesRef =
-      SupabaseDatabase.instance.ref('courses');
+  final AppDataStore _store = AppDataStore.instance;
 
-  // Add a new course
-  Future<void> addCourse({
+  List<CourseModel> getCourses() => _store.courses;
+
+  void addCourse({
     required String courseName,
     required String courseCode,
     required String description,
     required String teacherId,
     required String teacherName,
-  }) async {
-    final courseId = _coursesRef.push().key;
-
-    if (courseId == null) {
-      throw Exception('Could not create course ID');
-    }
-
-    await _coursesRef.child(courseId).set({
-      'courseId': courseId,
-      'courseName': courseName,
-      'courseCode': courseCode,
-      'description': description,
-      'teacherId': teacherId,
-      'teacherName': teacherName,
-      'createdAt': ServerValue.timestamp,
-    });
+    String? department,
+    int? semester,
+  }) {
+    _store.addCourse(
+      courseName: courseName,
+      courseCode: courseCode,
+      description: description,
+      teacherId: teacherId,
+      teacherName: teacherName,
+      department: department,
+      semester: semester,
+    );
   }
 
-  // Get all courses
-  Stream<SupabaseDatabaseEvent> getCourses() {
-    return _coursesRef.onValue;
-  }
-
-  // Delete a course
-  Future<void> deleteCourse(String courseId) async {
-    await _coursesRef.child(courseId).remove();
+  void deleteCourse(String courseId) {
+    _store.deleteCourse(courseId);
   }
 }
