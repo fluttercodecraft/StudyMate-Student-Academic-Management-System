@@ -276,3 +276,4 @@ class _ManageCoursesScreenState extends State<ManageCoursesScreen> {
     );
   }
 }
+

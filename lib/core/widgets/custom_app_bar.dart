@@ -130,3 +130,4 @@ class AppGradientHeader extends StatelessWidget {
     );
   }
 }
+

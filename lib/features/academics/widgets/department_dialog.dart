@@ -101,3 +101,4 @@ Future<void> showDepartmentDialog(
     ),
   );
 }
+

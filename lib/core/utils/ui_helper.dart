@@ -91,3 +91,4 @@ class UiHelper {
     return confirmed == true;
   }
 }
+

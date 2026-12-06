@@ -28,3 +28,4 @@ class AttendanceRecordModel {
     required this.status,
   });
 }
+

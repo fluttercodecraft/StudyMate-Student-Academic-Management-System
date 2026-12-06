@@ -36,3 +36,4 @@ class NoteItemModel {
 
   bool get hasFile => fileName != null && fileName!.isNotEmpty;
 }
+

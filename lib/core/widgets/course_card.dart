@@ -152,3 +152,4 @@ class CourseCard extends StatelessWidget {
     );
   }
 }
+

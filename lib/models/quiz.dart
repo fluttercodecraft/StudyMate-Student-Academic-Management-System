@@ -54,3 +54,4 @@ class QuizResultModel {
     required this.submittedAt,
   });
 }
+

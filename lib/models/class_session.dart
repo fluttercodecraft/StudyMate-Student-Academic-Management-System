@@ -26,3 +26,4 @@ class ClassSessionModel {
     required this.endAt,
   });
 }
+

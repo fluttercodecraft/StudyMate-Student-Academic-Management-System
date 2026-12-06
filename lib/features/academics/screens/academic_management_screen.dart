@@ -665,3 +665,4 @@ class _AcademicManagementScreenState extends State<AcademicManagementScreen> {
     );
   }
 }
+

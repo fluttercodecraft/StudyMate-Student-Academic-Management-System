@@ -15,3 +15,4 @@ class FileHelper {
     return trimmed.isEmpty ? fallback : trimmed[0].toUpperCase();
   }
 }
+
