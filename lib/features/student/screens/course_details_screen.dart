@@ -5,6 +5,7 @@ import 'package:study_mate/core/services/supabase_service.dart';
 import 'package:study_mate/features/student/screens/assignments_screen.dart';
 import 'package:study_mate/features/student/screens/notes_screen.dart';
 import 'package:study_mate/features/student/screens/quizzes_screen.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class CourseDetailsScreen extends StatefulWidget {
   final String courseId;
@@ -16,12 +17,12 @@ class CourseDetailsScreen extends StatefulWidget {
 }
 
 class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
-  static const Color primary = Color(0xFF1355D6);
-  static const Color primaryDark = Color(0xFF0B3A9E);
-  static const Color background = Color(0xFFF4F6FB);
-  static const Color textDark = Color(0xFF1F2937);
-  static const Color textGrey = Color(0xFF6B7280);
-  static const Color green = Color(0xFF10B981);
+  static const Color primary = AppColors.primary;
+  static const Color primaryDark = AppColors.primaryDark;
+  static const Color background = AppColors.background;
+  static const Color textDark = AppColors.textPrimary;
+  static const Color textGrey = AppColors.textSecondary;
+  static const Color green = AppColors.success;
 
   bool _isEnrolled = false;
   bool _enrolling = false;
@@ -121,7 +122,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
     borderRadius: BorderRadius.circular(18),
     boxShadow: const [
       BoxShadow(
-        color: Color(0x0F1355D6),
+        color: AppColors.cardShadow,
         blurRadius: 14,
         offset: Offset(0, 5),
       ),
@@ -178,7 +179,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               width: 44,
                               height: 44,
                               decoration: BoxDecoration(
-                                color: _isEnrolled ? const Color(0xFFD1FAE5) : const Color(0xFFE8EFFF),
+                                color: _isEnrolled ? AppColors.successLight : AppColors.primaryLight,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Icon(
@@ -213,7 +214,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                             ElevatedButton(
                               onPressed: _enrolling ? null : () => _toggleEnrollment(name),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: _isEnrolled ? const Color(0xFFEF4444) : primary,
+                                backgroundColor: _isEnrolled ? AppColors.error : primary,
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                                 shape: RoundedRectangleBorder(
@@ -262,7 +263,7 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                           children: [
                             CircleAvatar(
                               radius: 24,
-                              backgroundColor: const Color(0xFFE8EFFF),
+                              backgroundColor: AppColors.primaryLight,
                               child: Text(
                                 teacher.isEmpty
                                     ? 'T'
@@ -309,8 +310,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               context: context,
                               icon: Icons.assignment_rounded,
                               label: 'Assignments',
-                              color: const Color(0xFFF59E0B),
-                              bg: const Color(0xFFFEF3C7),
+                              color: AppColors.warning,
+                              bg: AppColors.warningLight,
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -325,8 +326,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               context: context,
                               icon: Icons.quiz_rounded,
                               label: 'Quizzes',
-                              color: const Color(0xFF8B5CF6),
-                              bg: const Color(0xFFEDE9FE),
+                              color: AppColors.purple,
+                              bg: AppColors.purpleLight,
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(
@@ -341,8 +342,8 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               context: context,
                               icon: Icons.folder_rounded,
                               label: 'Materials',
-                              color: const Color(0xFF10B981),
-                              bg: const Color(0xFFD1FAE5),
+                              color: AppColors.success,
+                              bg: AppColors.successLight,
                               onTap: () => Navigator.push(
                                 context,
                                 MaterialPageRoute(

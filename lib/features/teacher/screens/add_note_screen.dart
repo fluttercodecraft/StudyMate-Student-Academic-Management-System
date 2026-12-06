@@ -6,6 +6,7 @@ import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class AddNoteScreen extends StatefulWidget {
   const AddNoteScreen({super.key});
@@ -15,11 +16,11 @@ class AddNoteScreen extends StatefulWidget {
 }
 
 class _AddNoteScreenState extends State<AddNoteScreen> {
-  static const Color ink = Color(0xFF1B1F3B);
-  static const Color paper = Color(0xFFF3F5FA);
-  static const Color violet = Color(0xFF6C5CE7);
-  static const Color textGrey = Color(0xFF6B7280);
-  static const Color line = Color(0xFFE6EAF0);
+  static const Color ink = AppColors.teacherDark;
+  static const Color paper = AppColors.teacherBackground;
+  static const Color violet = AppColors.secondary;
+  static const Color textGrey = AppColors.textSecondary;
+  static const Color line = AppColors.borderLight;
 
   static const int _maxPdfBytes = 3 * 1024 * 1024;
 
@@ -446,12 +447,12 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: const Color(0xFFFEE2E2),
+              color: AppColors.errorLight,
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(
               Icons.picture_as_pdf_rounded,
-              color: Color(0xFFDC2626),
+              color: AppColors.errorDark,
             ),
           ),
           const SizedBox(width: 12),
@@ -521,13 +522,13 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFFFEF3C7),
+          color: AppColors.warningLight,
           borderRadius: BorderRadius.circular(13),
         ),
         child: const Text(
           'You have no courses yet. Create a course first.',
           style: TextStyle(
-            color: Color(0xFF92400E),
+            color: AppColors.warningText,
             fontSize: 13,
           ),
         ),
@@ -619,7 +620,7 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
           end: Alignment.bottomRight,
           colors: [
             ink,
-            Color(0xFF3B3F8F),
+            AppColors.teacherDarkEnd,
           ],
         ),
         borderRadius: BorderRadius.vertical(

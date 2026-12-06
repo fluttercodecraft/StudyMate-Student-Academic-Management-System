@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:study_mate/core/constants/app_constants.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/core/utils/file_helper.dart';
+import 'package:study_mate/core/widgets/custom_dropdown.dart';
 
 /// Academic data helpers for departments, semesters, and sections.
 class Academic {
@@ -14,9 +18,9 @@ class Academic {
     'Physics',
   ];
 
-  static const List<int> semesters = [1, 2, 3, 4, 5, 6, 7, 8];
+  static const List<int> semesters = AppConstants.defaultSemesters;
 
-  static const List<String> sections = ['A', 'B', 'C', 'D'];
+  static const List<String> sections = AppConstants.defaultSections;
 
   /// "Computer Science • Sem 3 • Sec A"
   static String label(Map<dynamic, dynamic> data) {
@@ -31,15 +35,10 @@ class Academic {
   }
 }
 
-/// "850 B", "12.4 KB", "2.1 MB". Used by the Notes and Assignments screens.
-String formatFileSize(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-}
+/// Backward-compatible wrapper delegating to [FileHelper.formatSize].
+String formatFileSize(int bytes) => FileHelper.formatSize(bytes);
 
 /// True when the profile (student) belongs to the class's section.
-/// Old classes created before sections existed are visible to everyone.
 bool matchesAcademic(Map<dynamic, dynamic> cls, Map<dynamic, dynamic> profile) {
   final dept = cls['department']?.toString() ?? '';
   if (dept.isEmpty) return true;
@@ -56,7 +55,7 @@ bool hasAcademicProfile(Map<dynamic, dynamic> data) {
 }
 
 /// Department + Semester + Section dropdowns.
-/// Used in registration, profile completion, classes and attendance.
+/// Used in registration, profile editing, classes, marks, notes, and attendance.
 class AcademicPicker extends StatelessWidget {
   final String? department;
   final int? semester;
@@ -65,6 +64,7 @@ class AcademicPicker extends StatelessWidget {
   final ValueChanged<int?> onSemester;
   final ValueChanged<String?> onSection;
   final Color accent;
+  final List<String>? departmentsList;
 
   const AcademicPicker({
     super.key,
@@ -74,47 +74,33 @@ class AcademicPicker extends StatelessWidget {
     required this.onDepartment,
     required this.onSemester,
     required this.onSection,
-    this.accent = const Color(0xFF1355D6),
+    this.accent = AppColors.primary,
+    this.departmentsList,
   });
-
-  InputDecoration _decoration(String label, IconData icon) => InputDecoration(
-    labelText: label,
-    prefixIcon: Icon(icon, size: 20, color: const Color(0xFF6B7280)),
-    labelStyle: const TextStyle(color: Color(0xFF6B7280), fontSize: 13),
-    filled: true,
-    fillColor: Colors.white,
-    isDense: true,
-    contentPadding:
-    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: accent, width: 1.5),
-    ),
-  );
 
   @override
   Widget build(BuildContext context) {
+    final depts = departmentsList ?? Academic.departments;
+
     return Column(
       children: [
-        DropdownButtonFormField<String>(
-          initialValue: department,
-          isExpanded: true,
-          decoration: _decoration('Department', Icons.account_balance_rounded),
-          items: Academic.departments
-              .map((d) => DropdownMenuItem(
-            value: d,
-            child: Text(d,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 14)),
-          ))
+        AppDropdown<String>(
+          value: depts.contains(department) ? department : null,
+          label: 'Department',
+          prefixIcon: Icons.account_balance_rounded,
+          focusColor: accent,
+          isDense: true,
+          items: depts
+              .map(
+                (d) => DropdownMenuItem(
+                  value: d,
+                  child: Text(
+                    d,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                ),
+              )
               .toList(),
           onChanged: onDepartment,
         ),
@@ -122,32 +108,44 @@ class AcademicPicker extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: DropdownButtonFormField<int>(
-                initialValue: semester,
-                isExpanded: true,
-                decoration: _decoration('Semester', Icons.timeline_rounded),
+              child: AppDropdown<int>(
+                value: Academic.semesters.contains(semester) ? semester : null,
+                label: 'Semester',
+                prefixIcon: Icons.timeline_rounded,
+                focusColor: accent,
+                isDense: true,
                 items: Academic.semesters
-                    .map((s) => DropdownMenuItem(
-                  value: s,
-                  child: Text('Semester $s',
-                      style: const TextStyle(fontSize: 14)),
-                ))
+                    .map(
+                      (s) => DropdownMenuItem(
+                        value: s,
+                        child: Text(
+                          'Semester $s',
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                      ),
+                    )
                     .toList(),
                 onChanged: onSemester,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: DropdownButtonFormField<String>(
-                initialValue: section,
-                isExpanded: true,
-                decoration: _decoration('Section', Icons.group_work_rounded),
+              child: AppDropdown<String>(
+                value: Academic.sections.contains(section) ? section : null,
+                label: 'Section',
+                prefixIcon: Icons.group_work_rounded,
+                focusColor: accent,
+                isDense: true,
                 items: Academic.sections
-                    .map((s) => DropdownMenuItem(
-                  value: s,
-                  child: Text('Section $s',
-                      style: const TextStyle(fontSize: 14)),
-                ))
+                    .map(
+                      (s) => DropdownMenuItem(
+                        value: s,
+                        child: Text(
+                          'Section $s',
+                          style: const TextStyle(fontSize: 14),
+                        ),
+                      ),
+                    )
                     .toList(),
                 onChanged: onSection,
               ),

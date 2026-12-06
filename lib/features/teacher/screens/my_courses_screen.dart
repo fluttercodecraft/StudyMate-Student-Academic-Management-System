@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/services/course_service.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class MyCoursesScreen extends StatefulWidget {
   const MyCoursesScreen({super.key});
@@ -81,7 +82,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: AppColors.backgroundLight,
 
       appBar: AppBar(
         title: const Text(
@@ -90,7 +91,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        backgroundColor: const Color(0xFF1355D6),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
       ),
@@ -101,7 +102,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
               child: CircularProgressIndicator(
-                color: Color(0xFF1355D6),
+                color: AppColors.primary,
               ),
             );
           }
@@ -146,7 +147,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
           }
 
           return RefreshIndicator(
-            color: const Color(0xFF1355D6),
+            color: AppColors.primary,
             onRefresh: () async {
               setState(() {});
             },
@@ -158,7 +159,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF1355D6),
+                    color: AppColors.primary,
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Row(
@@ -248,7 +249,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
       ),
 
       floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFF1355D6),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         onPressed: () {
           Navigator.pushNamed(
@@ -277,7 +278,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(17),
         border: Border.all(
-          color: const Color(0xFFE3E7EE),
+          color: AppColors.borderSoft,
         ),
         boxShadow: [
           BoxShadow(
@@ -296,12 +297,12 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8EFFF),
+                  color: AppColors.primaryLight,
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: const Icon(
                   Icons.menu_book_rounded,
-                  color: Color(0xFF1355D6),
+                  color: AppColors.primary,
                   size: 25,
                 ),
               ),
@@ -317,14 +318,14 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: Color(0xFF1F2937),
+                        color: AppColors.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       courseCode,
                       style: const TextStyle(
-                        color: Color(0xFF1355D6),
+                        color: AppColors.primary,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -404,7 +405,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
                   vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5E9),
+                  color: AppColors.successSoft,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: const Text(
@@ -434,12 +435,12 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
               width: 85,
               height: 85,
               decoration: BoxDecoration(
-                color: const Color(0xFFE8EFFF),
+                color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(25),
               ),
               child: const Icon(
                 Icons.menu_book_rounded,
-                color: Color(0xFF1355D6),
+                color: AppColors.primary,
                 size: 42,
               ),
             ),
@@ -478,7 +479,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
               icon: const Icon(Icons.add_rounded),
               label: const Text('Create Course'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1355D6),
+                backgroundColor: AppColors.primary,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,

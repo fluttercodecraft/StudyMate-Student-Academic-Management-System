@@ -1,16 +1,17 @@
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 class AttendanceScreen extends StatelessWidget {
   const AttendanceScreen({super.key});
-  static const Color primary = Color(0xFF1355D6);
-  static const Color primaryDark = Color(0xFF0B3A9E);
-  static const Color background = Color(0xFFF4F6FB);
-  static const Color textDark = Color(0xFF1F2937);
-  static const Color textGrey = Color(0xFF6B7280);
-  static const Color green = Color(0xFF10B981);
-  static const Color red = Color(0xFFEF4444);
-  static const Color amber = Color(0xFFF59E0B);
+  static const Color primary = AppColors.primary;
+  static const Color primaryDark = AppColors.primaryDark;
+  static const Color background = AppColors.background;
+  static const Color textDark = AppColors.textPrimary;
+  static const Color textGrey = AppColors.textSecondary;
+  static const Color green = AppColors.success;
+  static const Color red = AppColors.error;
+  static const Color amber = AppColors.warning;
 
   /// Minimum percentage considered healthy.
   static const int requiredPercent = 75;
@@ -47,7 +48,7 @@ class AttendanceScreen extends StatelessWidget {
     borderRadius: BorderRadius.circular(18),
     boxShadow: const [
       BoxShadow(
-        color: Color(0x0F1355D6),
+        color: AppColors.cardShadow,
         blurRadius: 14,
         offset: Offset(0, 5),
       ),
@@ -191,7 +192,7 @@ class AttendanceScreen extends StatelessWidget {
                       child: CircularProgressIndicator(
                         value: attended / total,
                         strokeWidth: 9,
-                        backgroundColor: const Color(0xFFE9EDF5),
+                        backgroundColor: AppColors.progressTrack,
                         color: healthy ? green : red,
                         strokeCap: StrokeCap.round,
                       ),
@@ -292,7 +293,7 @@ class AttendanceScreen extends StatelessWidget {
                   child: LinearProgressIndicator(
                     value: e.value[0] / e.value[1],
                     minHeight: 6,
-                    backgroundColor: const Color(0xFFE9EDF5),
+                    backgroundColor: AppColors.progressTrack,
                     color: ok ? green : red,
                   ),
                 ),
@@ -469,7 +470,7 @@ class AttendanceScreen extends StatelessWidget {
               width: 85,
               height: 85,
               decoration: BoxDecoration(
-                color: const Color(0xFFE8EFFF),
+                color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(25),
               ),
               child: Icon(icon, color: primary, size: 42),

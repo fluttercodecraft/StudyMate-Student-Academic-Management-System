@@ -8,6 +8,7 @@ import 'package:open_filex/open_filex.dart' show OpenFilex, ResultType;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfx/pdfx.dart';
 import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 /// Student side of Notes.
 /// Reads notes/{noteId} and shows only the ones for the student's
@@ -20,13 +21,13 @@ class NotesScreen extends StatefulWidget {
 }
 
 class _NotesScreenState extends State<NotesScreen> {
-  static const Color primary = Color(0xFF1355D6);
-  static const Color primaryDark = Color(0xFF0B3A9E);
-  static const Color background = Color(0xFFF4F6FB);
-  static const Color textDark = Color(0xFF1F2937);
-  static const Color textGrey = Color(0xFF6B7280);
-  static const Color pink = Color(0xFFEC4899);
-  static const Color pinkBg = Color(0xFFFCE7F3);
+  static const Color primary = AppColors.primary;
+  static const Color primaryDark = AppColors.primaryDark;
+  static const Color background = AppColors.background;
+  static const Color textDark = AppColors.textPrimary;
+  static const Color textGrey = AppColors.textSecondary;
+  static const Color pink = AppColors.pink;
+  static const Color pinkBg = AppColors.pinkLight;
 
   String _query = '';
   String? _openingId;
@@ -36,7 +37,7 @@ class _NotesScreenState extends State<NotesScreen> {
     borderRadius: BorderRadius.circular(18),
     boxShadow: const [
       BoxShadow(
-        color: Color(0x0F1355D6),
+        color: AppColors.cardShadow,
         blurRadius: 14,
         offset: Offset(0, 5),
       ),
@@ -435,13 +436,13 @@ class _NotesScreenState extends State<NotesScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF4F6FB),
+                    color: AppColors.background,
                     borderRadius: BorderRadius.circular(14),
                   ),
                   child: Row(
                     children: [
                       const Icon(Icons.picture_as_pdf_rounded,
-                          color: Color(0xFFDC2626)),
+                          color: AppColors.errorDark),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -570,7 +571,7 @@ class _NotesScreenState extends State<NotesScreen> {
               width: 85,
               height: 85,
               decoration: BoxDecoration(
-                color: const Color(0xFFE8EFFF),
+                color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(25),
               ),
               child: Icon(icon, color: primary, size: 42),

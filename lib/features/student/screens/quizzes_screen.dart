@@ -2,14 +2,15 @@ import 'dart:async';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
-const Color _primary = Color(0xFF1355D6);
-const Color _primaryDark = Color(0xFF0B3A9E);
-const Color _background = Color(0xFFF4F6FB);
-const Color _textDark = Color(0xFF1F2937);
-const Color _textGrey = Color(0xFF6B7280);
-const Color _purple = Color(0xFF8B5CF6);
-const Color _purpleBg = Color(0xFFEDE9FE);
+const Color _primary = AppColors.primary;
+const Color _primaryDark = AppColors.primaryDark;
+const Color _background = AppColors.background;
+const Color _textDark = AppColors.textPrimary;
+const Color _textGrey = AppColors.textSecondary;
+const Color _purple = AppColors.purple;
+const Color _purpleBg = AppColors.purpleLight;
 
 DateTime? _toDate(dynamic v) =>
     v is int ? DateTime.fromMillisecondsSinceEpoch(v) : null;
@@ -66,7 +67,7 @@ BoxDecoration _cardDecoration() => BoxDecoration(
   borderRadius: BorderRadius.circular(18),
   boxShadow: const [
     BoxShadow(
-      color: Color(0x0F1355D6),
+      color: AppColors.cardShadow,
       blurRadius: 14,
       offset: Offset(0, 5),
     ),
@@ -179,12 +180,12 @@ class QuizzesScreen extends StatelessWidget {
 
     if (mine != null) {
       badge = 'Score ${mine['score']}/${mine['total']}';
-      badgeColor = const Color(0xFF059669);
-      badgeBg = const Color(0xFFD1FAE5);
+      badgeColor = AppColors.successDark;
+      badgeBg = AppColors.successLight;
     } else if (date != null && date.isAfter(now)) {
       badge = 'Upcoming';
-      badgeColor = const Color(0xFFD97706);
-      badgeBg = const Color(0xFFFEF3C7);
+      badgeColor = AppColors.warningDark;
+      badgeBg = AppColors.warningLight;
     } else {
       badge = 'Start';
       badgeColor = Colors.white;
@@ -299,7 +300,7 @@ Widget _stateView(IconData icon, String title, String message) {
             width: 85,
             height: 85,
             decoration: BoxDecoration(
-              color: const Color(0xFFE8EFFF),
+              color: AppColors.primaryLight,
               borderRadius: BorderRadius.circular(25),
             ),
             child: Icon(icon, color: _primary, size: 42),
@@ -524,7 +525,7 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
-              color: lowTime ? const Color(0xFFDC2626) : Colors.white24,
+              color: lowTime ? AppColors.errorDark : Colors.white24,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
@@ -572,7 +573,7 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
                   child: LinearProgressIndicator(
                     value: (_index + 1) / _questions.length,
                     minHeight: 6,
-                    backgroundColor: const Color(0xFFE5E9F2),
+                    backgroundColor: AppColors.progressTrackAlt,
                     color: _primary,
                   ),
                 ),
@@ -632,7 +633,7 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
                           : () => setState(() => _index++),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isLast
-                            ? const Color(0xFF10B981)
+                            ? AppColors.success
                             : _primary,
                         foregroundColor: Colors.white,
                         elevation: 0,
@@ -667,10 +668,10 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            color: selected ? const Color(0xFFE8EFFF) : Colors.white,
+            color: selected ? AppColors.primaryLight : Colors.white,
             borderRadius: BorderRadius.circular(15),
             border: Border.all(
-              color: selected ? _primary : const Color(0xFFE6EAF0),
+              color: selected ? _primary : AppColors.borderLight,
               width: selected ? 1.5 : 1,
             ),
           ),
@@ -681,7 +682,7 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
                 height: 30,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: selected ? _primary : const Color(0xFFF1F3F9),
+                  color: selected ? _primary : AppColors.surfaceInput,
                   shape: BoxShape.circle,
                 ),
                 child: Text(
@@ -725,8 +726,8 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: good
-                      ? const Color(0xFFD1FAE5)
-                      : const Color(0xFFFEE2E2),
+                      ? AppColors.successLight
+                      : AppColors.errorLight,
                 ),
                 child: Center(
                   child: Text(
@@ -735,8 +736,8 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
                       fontSize: 32,
                       fontWeight: FontWeight.bold,
                       color: good
-                          ? const Color(0xFF059669)
-                          : const Color(0xFFDC2626),
+                          ? AppColors.successDark
+                          : AppColors.errorDark,
                     ),
                   ),
                 ),

@@ -10,15 +10,16 @@ import 'package:study_mate/features/student/screens/quizzes_screen.dart';
 import 'package:study_mate/features/student/screens/timetable_screen.dart';
 import 'package:study_mate/features/student/screens/courses_screen.dart';
 import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class StudentDashboardScreen extends StatelessWidget {
   const StudentDashboardScreen({super.key});
 
-  static const Color primary = Color(0xFF1355D6);
-  static const Color primaryDark = Color(0xFF0B3A9E);
-  static const Color background = Color(0xFFF4F6FB);
-  static const Color textDark = Color(0xFF1F2937);
-  static const Color textGrey = Color(0xFF6B7280);
+  static const Color primary = AppColors.primary;
+  static const Color primaryDark = AppColors.primaryDark;
+  static const Color background = AppColors.background;
+  static const Color textDark = AppColors.textPrimary;
+  static const Color textGrey = AppColors.textSecondary;
 
   String _firstLetter(String name) {
     final value = name.trim();
@@ -122,7 +123,7 @@ class StudentDashboardScreen extends StatelessWidget {
       borderRadius: BorderRadius.circular(18),
       boxShadow: const [
         BoxShadow(
-          color: Color(0x0F1355D6),
+          color: AppColors.cardShadow,
           blurRadius: 14,
           offset: Offset(0, 5),
         ),
@@ -238,7 +239,7 @@ class StudentDashboardScreen extends StatelessWidget {
                   ),
                   child: CircleAvatar(
                     radius: 24,
-                    backgroundColor: const Color(0xFFE8EFFF),
+                    backgroundColor: AppColors.primaryLight,
                     backgroundImage: photoUrl.isNotEmpty
                         ? NetworkImage(photoUrl)
                         : null,
@@ -430,8 +431,8 @@ class StudentDashboardScreen extends StatelessWidget {
       _Tool(
         Icons.menu_book_rounded,
         'Courses',
-        const Color(0xFF1355D6),
-        const Color(0xFFE8EFFF),
+        AppColors.primary,
+        AppColors.primaryLight,
         () {
           Navigator.push(
             context,
@@ -442,8 +443,8 @@ class StudentDashboardScreen extends StatelessWidget {
       _Tool(
         Icons.assignment_rounded,
         'Assignments',
-        const Color(0xFFF59E0B),
-        const Color(0xFFFEF3C7),
+        AppColors.warning,
+        AppColors.warningLight,
         () {
           Navigator.push(
             context,
@@ -454,8 +455,8 @@ class StudentDashboardScreen extends StatelessWidget {
       _Tool(
         Icons.quiz_rounded,
         'Quizzes',
-        const Color(0xFF8B5CF6),
-        const Color(0xFFEDE9FE),
+        AppColors.purple,
+        AppColors.purpleLight,
         () {
           Navigator.push(
             context,
@@ -466,8 +467,8 @@ class StudentDashboardScreen extends StatelessWidget {
       _Tool(
         Icons.fact_check_rounded,
         'Attendance',
-        const Color(0xFF10B981),
-        const Color(0xFFD1FAE5),
+        AppColors.success,
+        AppColors.successLight,
         () {
           Navigator.push(
             context,
@@ -478,8 +479,8 @@ class StudentDashboardScreen extends StatelessWidget {
       _Tool(
         Icons.bar_chart_rounded,
         'Marks',
-        const Color(0xFFEF4444),
-        const Color(0xFFFEE2E2),
+        AppColors.error,
+        AppColors.errorLight,
         () {
           Navigator.push(
             context,
@@ -490,8 +491,8 @@ class StudentDashboardScreen extends StatelessWidget {
       _Tool(
         Icons.calendar_month_rounded,
         'Timetable',
-        const Color(0xFF0EA5E9),
-        const Color(0xFFE0F2FE),
+        AppColors.sky,
+        AppColors.skyLight,
         () {
           Navigator.push(
             context,
@@ -504,8 +505,8 @@ class StudentDashboardScreen extends StatelessWidget {
       _Tool(
         Icons.sticky_note_2_rounded,
         'Notes',
-        const Color(0xFFEC4899),
-        const Color(0xFFFCE7F3),
+        AppColors.pink,
+        AppColors.pinkLight,
         () {
           Navigator.pushNamed(context, '/studentNotes');
         },
@@ -644,7 +645,7 @@ class StudentDashboardScreen extends StatelessWidget {
                         vertical: 7,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8EFFF),
+                        color: AppColors.primaryLight,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -694,8 +695,8 @@ class StudentDashboardScreen extends StatelessWidget {
 
             return _listTile(
               icon: Icons.assignment_rounded,
-              color: const Color(0xFFF59E0B),
-              bg: const Color(0xFFFEF3C7),
+              color: AppColors.warning,
+              bg: AppColors.warningLight,
               title: (item['title'] ?? 'Assignment').toString(),
               subtitle: (item['courseName'] ?? '').toString(),
               trailing: dueDate == null
@@ -710,7 +711,7 @@ class StudentDashboardScreen extends StatelessWidget {
                         Text(
                           _formatDate(dueDate),
                           style: const TextStyle(
-                            color: Color(0xFFD97706),
+                            color: AppColors.warningDark,
                             fontSize: 12,
                             fontWeight: FontWeight.bold,
                           ),
@@ -753,8 +754,8 @@ class StudentDashboardScreen extends StatelessWidget {
 
             return _listTile(
               icon: Icons.quiz_rounded,
-              color: const Color(0xFF8B5CF6),
-              bg: const Color(0xFFEDE9FE),
+              color: AppColors.purple,
+              bg: AppColors.purpleLight,
               title: (item['title'] ?? 'Quiz').toString(),
               subtitle: (item['courseName'] ?? '').toString(),
               trailing: Column(
@@ -769,7 +770,7 @@ class StudentDashboardScreen extends StatelessWidget {
                     Text(
                       '$duration min',
                       style: const TextStyle(
-                        color: Color(0xFF7C3AED),
+                        color: AppColors.purpleDark,
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                       ),
@@ -844,7 +845,7 @@ class StudentDashboardScreen extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFE8EFFF),
+        color: AppColors.primaryLight,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
@@ -870,14 +871,14 @@ class StudentDashboardScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF3C7),
+        color: AppColors.warningLight,
         borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         children: [
           const Icon(
             Icons.info_outline_rounded,
-            color: Color(0xFFD97706),
+            color: AppColors.warningDark,
             size: 26,
           ),
           const SizedBox(width: 12),
@@ -890,7 +891,7 @@ class StudentDashboardScreen extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 14,
-                    color: Color(0xFF92400E),
+                    color: AppColors.warningText,
                   ),
                 ),
                 SizedBox(height: 3),
@@ -898,7 +899,7 @@ class StudentDashboardScreen extends StatelessWidget {
                   'Add your department, semester and section to see your classes.',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF92400E),
+                    color: AppColors.warningText,
                     height: 1.4,
                   ),
                 ),
@@ -909,7 +910,7 @@ class StudentDashboardScreen extends StatelessWidget {
           ElevatedButton(
             onPressed: () => _openAcademicSheet(context, uid),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFD97706),
+              backgroundColor: AppColors.warningDark,
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(
@@ -942,7 +943,7 @@ class StudentDashboardScreen extends StatelessWidget {
             MediaQuery.of(ctx).viewInsets.bottom + 22,
           ),
           decoration: const BoxDecoration(
-            color: Color(0xFFF4F6FB),
+            color: AppColors.background,
             borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
           ),
           child: SafeArea(
@@ -1050,7 +1051,7 @@ class StudentDashboardScreen extends StatelessWidget {
         children: [
           CircleAvatar(
             radius: 23,
-            backgroundColor: const Color(0xFFE8EFFF),
+            backgroundColor: AppColors.primaryLight,
             backgroundImage: photoUrl.isNotEmpty
                 ? NetworkImage(photoUrl)
                 : null,
@@ -1086,7 +1087,7 @@ class StudentDashboardScreen extends StatelessWidget {
             ),
           ),
           Material(
-            color: const Color(0xFFFEE2E2),
+            color: AppColors.errorLight,
             borderRadius: BorderRadius.circular(12),
             child: IconButton(
               tooltip: 'Log out',
@@ -1138,7 +1139,7 @@ class StudentDashboardScreen extends StatelessWidget {
       decoration: _card(),
       child: Column(
         children: [
-          Icon(icon, color: const Color(0xFFB6C2DA), size: 34),
+          Icon(icon, color: AppColors.mutedIcon, size: 34),
           const SizedBox(height: 8),
           Text(
             text,

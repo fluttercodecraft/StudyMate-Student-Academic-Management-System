@@ -77,3 +77,4 @@ class AppColors {
   static const Color pink = Color(0xFFEC4899);
   static const Color pinkLight = Color(0xFFFCE7F3);
 }
+

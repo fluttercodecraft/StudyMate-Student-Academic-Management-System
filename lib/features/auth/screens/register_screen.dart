@@ -5,6 +5,7 @@ import 'package:study_mate/features/auth/screens/login_screen.dart';
 import 'package:study_mate/features/student/screens/student_dashboard_screen.dart';
 import 'package:study_mate/features/teacher/screens/teacher_dashboard_screen.dart';
 import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -14,11 +15,11 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  static const Color studentColor = Color(0xFF1355D6);
-  static const Color teacherColor = Color(0xFF6C5CE7);
-  static const Color background = Color(0xFFF4F6FB);
-  static const Color textDark = Color(0xFF1F2937);
-  static const Color textGrey = Color(0xFF6B7280);
+  static const Color studentColor = AppColors.primary;
+  static const Color teacherColor = AppColors.secondary;
+  static const Color background = AppColors.background;
+  static const Color textDark = AppColors.textPrimary;
+  static const Color textGrey = AppColors.textSecondary;
 
   final _formKey = GlobalKey<FormState>();
 
@@ -585,7 +586,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           border: Border.all(
             color: selected
                 ? color
-                : const Color(0xFFE6EAF0),
+                : AppColors.borderLight,
             width: selected ? 2 : 1,
           ),
         ),
@@ -627,8 +628,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
           colors: [
             _accent,
             _isStudent
-                ? const Color(0xFF0B3A9E)
-                : const Color(0xFF1B1F3B),
+                ? AppColors.primaryDark
+                : AppColors.teacherDark,
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -709,13 +710,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(
-          color: Color(0xFFE6EAF0),
+          color: AppColors.borderLight,
         ),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(
-          color: Color(0xFFE6EAF0),
+          color: AppColors.borderLight,
         ),
       ),
       focusedBorder: OutlineInputBorder(

@@ -2,6 +2,7 @@ import 'package:study_mate/services/notification_service.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class _Draft {
   final q = TextEditingController();
@@ -24,11 +25,11 @@ class AddQuizScreen extends StatefulWidget {
 }
 
 class _AddQuizScreenState extends State<AddQuizScreen> {
-  static const Color ink = Color(0xFF1B1F3B);
-  static const Color paper = Color(0xFFF3F5FA);
-  static const Color violet = Color(0xFF6C5CE7);
-  static const Color textGrey = Color(0xFF6B7280);
-  static const Color line = Color(0xFFE6EAF0);
+  static const Color ink = AppColors.teacherDark;
+  static const Color paper = AppColors.teacherBackground;
+  static const Color violet = AppColors.secondary;
+  static const Color textGrey = AppColors.textSecondary;
+  static const Color line = AppColors.borderLight;
 
   final _titleCtrl = TextEditingController();
   final _durationCtrl = TextEditingController(text: '10');
@@ -357,7 +358,7 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
                       d.correct == o
                           ? Icons.check_circle_rounded
                           : Icons.radio_button_unchecked_rounded,
-                      color: d.correct == o ? const Color(0xFF10B981) : textGrey,
+                      color: d.correct == o ? AppColors.success : textGrey,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -381,7 +382,7 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [ink, Color(0xFF3B3F8F)],
+          colors: [ink, AppColors.teacherDarkEnd],
         ),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
       ),
@@ -471,12 +472,12 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFFFEF3C7),
+          color: AppColors.warningLight,
           borderRadius: BorderRadius.circular(14),
         ),
         child: const Text(
           'You have no courses yet. Create a course first.',
-          style: TextStyle(color: Color(0xFF92400E), fontSize: 13),
+          style: TextStyle(color: AppColors.warningText, fontSize: 13),
         ),
       );
     }

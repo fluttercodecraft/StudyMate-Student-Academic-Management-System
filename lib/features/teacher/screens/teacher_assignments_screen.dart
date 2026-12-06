@@ -4,14 +4,15 @@ import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_service.dart';
 import 'package:study_mate/services/notification_service.dart';
 import 'package:study_mate/features/teacher/screens/add_assignment_screen.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class TeacherAssignmentsScreen extends StatelessWidget {
   const TeacherAssignmentsScreen({super.key});
 
-  static const Color ink = Color(0xFF1B1F3B);
-  static const Color paper = Color(0xFFF3F5FA);
-  static const Color violet = Color(0xFF6C5CE7);
-  static const Color coral = Color(0xFFFF6B5E);
+  static const Color ink = AppColors.teacherDark;
+  static const Color paper = AppColors.teacherBackground;
+  static const Color violet = AppColors.secondary;
+  static const Color coral = AppColors.coral;
 
   DateTime? _toDate(dynamic v) {
     if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
@@ -116,7 +117,7 @@ class TeacherAssignmentsScreen extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [ink, Color(0xFF3B3F8F)],
+          colors: [ink, AppColors.teacherDarkEnd],
         ),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
       ),
@@ -536,13 +537,13 @@ class _SubmissionsSheetState extends State<_SubmissionsSheet> {
                                     children: [
                                       CircleAvatar(
                                         backgroundColor:
-                                            const Color(0xFFE8EFFF),
+                                            AppColors.primaryLight,
                                         child: Text(
                                           studentName.isNotEmpty
                                               ? studentName[0].toUpperCase()
                                               : 'S',
                                           style: const TextStyle(
-                                            color: Color(0xFF1355D6),
+                                            color: AppColors.primary,
                                             fontWeight: FontWeight.bold,
                                           ),
                                         ),
@@ -581,14 +582,14 @@ class _SubmissionsSheetState extends State<_SubmissionsSheet> {
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 10, vertical: 4),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFFD1FAE5),
+                                            color: AppColors.successLight,
                                             borderRadius:
                                                 BorderRadius.circular(10),
                                           ),
                                           child: Text(
                                             'Grade: $marks',
                                             style: const TextStyle(
-                                              color: Color(0xFF059669),
+                                              color: AppColors.successDark,
                                               fontWeight: FontWeight.bold,
                                               fontSize: 12,
                                             ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -76,9 +77,9 @@ class _SplashScreenState extends State<SplashScreen>
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFF0F172A),
-              Color(0xFF1355D6),
-              Color(0xFF1E40AF),
+              AppColors.splashDark,
+              AppColors.primary,
+              AppColors.primaryDeep,
             ],
           ),
         ),
@@ -105,7 +106,7 @@ class _SplashScreenState extends State<SplashScreen>
                 height: 180,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: const Color(0xFF6C5CE7).withValues(alpha: 0.2),
+                  color: AppColors.secondary.withValues(alpha: 0.2),
                 ),
               ),
             ),
@@ -135,7 +136,7 @@ class _SplashScreenState extends State<SplashScreen>
                         child: const Icon(
                           Icons.school_rounded,
                           size: 62,
-                          color: Color(0xFF1355D6),
+                          color: AppColors.primary,
                         ),
                       ),
                       const SizedBox(height: 28),

@@ -8,16 +8,17 @@ import 'package:study_mate/features/student/screens/quizzes_screen.dart';
 import 'package:study_mate/features/student/screens/timetable_screen.dart';
 import 'package:study_mate/features/student/screens/marks_screen.dart';
 import 'package:study_mate/services/notification_service.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class NotificationsScreen extends StatelessWidget {
   final Map<String, dynamic> profile;
   const NotificationsScreen({super.key, this.profile = const {}});
 
-  static const Color primary = Color(0xFF1355D6);
-  static const Color primaryDark = Color(0xFF0B3A9E);
-  static const Color background = Color(0xFFF4F6FB);
-  static const Color textDark = Color(0xFF1F2937);
-  static const Color textGrey = Color(0xFF6B7280);
+  static const Color primary = AppColors.primary;
+  static const Color primaryDark = AppColors.primaryDark;
+  static const Color background = AppColors.background;
+  static const Color textDark = AppColors.textPrimary;
+  static const Color textGrey = AppColors.textSecondary;
 
   DateTime? _toDate(dynamic value) {
     if (value is int) {
@@ -71,17 +72,17 @@ class NotificationsScreen extends StatelessWidget {
   Color _getColor(String? type) {
     switch (type?.toLowerCase()) {
       case 'assignment':
-        return const Color(0xFFF59E0B);
+        return AppColors.warning;
       case 'quiz':
-        return const Color(0xFF8B5CF6);
+        return AppColors.purple;
       case 'note':
-        return const Color(0xFFEC4899);
+        return AppColors.pink;
       case 'attendance':
-        return const Color(0xFF10B981);
+        return AppColors.success;
       case 'class':
-        return const Color(0xFF0EA5E9);
+        return AppColors.sky;
       case 'mark':
-        return const Color(0xFF10B981);
+        return AppColors.success;
       default:
         return primary;
     }
@@ -315,7 +316,7 @@ class NotificationsScreen extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: isRead
                                   ? Colors.white
-                                  : const Color(0xFFEEF4FF),
+                                  : AppColors.primarySoft,
                               borderRadius: BorderRadius.circular(18),
                               border: Border.all(
                                 color: isRead
@@ -324,7 +325,7 @@ class NotificationsScreen extends StatelessWidget {
                               ),
                               boxShadow: const [
                                 BoxShadow(
-                                  color: Color(0x0F1355D6),
+                                  color: AppColors.cardShadow,
                                   blurRadius: 14,
                                   offset: Offset(0, 5),
                                 ),

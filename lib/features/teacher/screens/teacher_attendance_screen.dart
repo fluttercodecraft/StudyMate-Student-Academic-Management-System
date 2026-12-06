@@ -2,6 +2,7 @@ import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class TeacherAttendanceScreen extends StatefulWidget {
   const TeacherAttendanceScreen({super.key});
@@ -12,11 +13,11 @@ class TeacherAttendanceScreen extends StatefulWidget {
 }
 
 class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
-  static const Color ink = Color(0xFF1B1F3B);
-  static const Color emerald = Color(0xFF10B981);
-  static const Color coral = Color(0xFFEF4444);
-  static const Color amber = Color(0xFFF59E0B);
-  static const Color violet = Color(0xFF6C5CE7);
+  static const Color ink = AppColors.teacherDark;
+  static const Color emerald = AppColors.success;
+  static const Color coral = AppColors.error;
+  static const Color amber = AppColors.warning;
+  static const Color violet = AppColors.secondary;
 
   String? _selectedDepartment;
   int? _selectedSemester;
@@ -156,7 +157,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FB),
+      backgroundColor: AppColors.background,
       body: Column(
         children: [
           _header(context),
@@ -187,7 +188,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [ink, Color(0xFF3B3F8F)],
+          colors: [ink, AppColors.teacherDarkEnd],
         ),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
       ),
@@ -229,7 +230,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -308,9 +309,9 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
               decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFFE2E8F0)),
+                border: Border.all(color: AppColors.border),
                 borderRadius: BorderRadius.circular(14),
-                color: const Color(0xFFF8FAFC),
+                color: AppColors.surfaceMuted,
               ),
               child: Row(
                 children: [
@@ -485,7 +486,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                    border: Border.all(color: AppColors.border),
                   ),
                   child: Row(
                     children: [

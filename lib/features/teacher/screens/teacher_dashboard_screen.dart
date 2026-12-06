@@ -12,16 +12,17 @@ import 'package:study_mate/features/teacher/screens/teacher_classes_screen.dart'
 import 'package:study_mate/features/teacher/screens/teacher_notes_screen.dart';
 import 'package:study_mate/features/teacher/screens/teacher_quizzes_screen.dart';
 import 'package:study_mate/features/student/screens/notifications_screen.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class TeacherDashboard extends StatelessWidget {
   const TeacherDashboard({super.key});
 
-  static const Color ink = Color(0xFF1B1F3B);
-  static const Color paper = Color(0xFFF3F5FA);
-  static const Color violet = Color(0xFF6C5CE7);
-  static const Color coral = Color(0xFFFF6B5E);
-  static const Color teal = Color(0xFF14B8A6);
-  static const Color amber = Color(0xFFF59E0B);
+  static const Color ink = AppColors.teacherDark;
+  static const Color paper = AppColors.teacherBackground;
+  static const Color violet = AppColors.secondary;
+  static const Color coral = AppColors.coral;
+  static const Color teal = AppColors.teal;
+  static const Color amber = AppColors.warning;
 
   String _greeting() {
     final hour = DateTime.now().hour;
@@ -102,7 +103,7 @@ class TeacherDashboard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [ink, Color(0xFF3B3F8F)],
+          colors: [ink, AppColors.teacherDarkEnd],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(40),
@@ -292,7 +293,7 @@ class TeacherDashboard extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [coral, Color(0xFFFF9A62)],
+              colors: [coral, AppColors.coralEnd],
             ),
           ),
           child: const Row(

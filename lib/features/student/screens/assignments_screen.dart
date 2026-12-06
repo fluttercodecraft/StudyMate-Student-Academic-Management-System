@@ -6,6 +6,7 @@ import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_service.dart';
 import 'package:study_mate/core/services/supabase_storage.dart';
 import 'package:study_mate/services/notification_service.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class AssignmentsScreen extends StatefulWidget {
   const AssignmentsScreen({super.key});
@@ -15,15 +16,15 @@ class AssignmentsScreen extends StatefulWidget {
 }
 
 class _AssignmentsScreenState extends State<AssignmentsScreen> {
-  static const Color primary = Color(0xFF1355D6);
-  static const Color primaryDark = Color(0xFF0B3A9E);
-  static const Color background = Color(0xFFF4F6FB);
-  static const Color textDark = Color(0xFF1F2937);
-  static const Color textGrey = Color(0xFF6B7280);
-  static const Color amber = Color(0xFFF59E0B);
-  static const Color amberBg = Color(0xFFFEF3C7);
-  static const Color green = Color(0xFF059669);
-  static const Color greenBg = Color(0xFFD1FAE5);
+  static const Color primary = AppColors.primary;
+  static const Color primaryDark = AppColors.primaryDark;
+  static const Color background = AppColors.background;
+  static const Color textDark = AppColors.textPrimary;
+  static const Color textGrey = AppColors.textSecondary;
+  static const Color amber = AppColors.warning;
+  static const Color amberBg = AppColors.warningLight;
+  static const Color green = AppColors.successDark;
+  static const Color greenBg = AppColors.successLight;
 
   bool _showPast = false;
 
@@ -32,7 +33,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
     borderRadius: BorderRadius.circular(18),
     boxShadow: const [
       BoxShadow(
-        color: Color(0x0F1355D6),
+        color: AppColors.cardShadow,
         blurRadius: 14,
         offset: Offset(0, 5),
       ),
@@ -55,19 +56,19 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
   }
 
   (String, Color, Color) _status(DateTime? due) {
-    if (due == null) return ('No due date', textGrey, const Color(0xFFF3F4F6));
+    if (due == null) return ('No due date', textGrey, AppColors.surfaceGrey);
     final now = DateTime.now();
     if (due.isBefore(now)) {
-      return ('Overdue', const Color(0xFFDC2626), const Color(0xFFFEE2E2));
+      return ('Overdue', AppColors.errorDark, AppColors.errorLight);
     }
     final days = DateTime(due.year, due.month, due.day)
         .difference(DateTime(now.year, now.month, now.day))
         .inDays;
     if (days == 0) {
-      return ('Due today', const Color(0xFFD97706), amberBg);
+      return ('Due today', AppColors.warningDark, amberBg);
     }
     if (days == 1) {
-      return ('Tomorrow', const Color(0xFFD97706), amberBg);
+      return ('Tomorrow', AppColors.warningDark, amberBg);
     }
     return ('$days days left', green, greenBg);
   }
@@ -233,7 +234,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
           color: selected ? primary : Colors.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? primary : const Color(0xFFE6EAF0),
+            color: selected ? primary : AppColors.borderLight,
           ),
         ),
         child: Text(
@@ -368,7 +369,7 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
               width: 85,
               height: 85,
               decoration: BoxDecoration(
-                color: const Color(0xFFE8EFFF),
+                color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(25),
               ),
               child: Icon(icon, color: primary, size: 42),
@@ -402,9 +403,9 @@ class _AssignmentSubmissionSheet extends StatefulWidget {
 
 class _AssignmentSubmissionSheetState
     extends State<_AssignmentSubmissionSheet> {
-  static const Color primary = Color(0xFF1355D6);
-  static const Color textDark = Color(0xFF1F2937);
-  static const Color textGrey = Color(0xFF6B7280);
+  static const Color primary = AppColors.primary;
+  static const Color textDark = AppColors.textPrimary;
+  static const Color textGrey = AppColors.textSecondary;
 
   final TextEditingController _commentCtrl = TextEditingController();
   PlatformFile? _pickedFile;
@@ -562,7 +563,7 @@ class _AssignmentSubmissionSheetState
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            backgroundColor: Color(0xFF059669),
+            backgroundColor: AppColors.successDark,
             content: Text('Assignment submitted successfully!'),
           ),
         );
@@ -660,7 +661,7 @@ class _AssignmentSubmissionSheetState
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF0F4FF),
+                      color: AppColors.primarySurface,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: const Row(
@@ -697,9 +698,9 @@ class _AssignmentSubmissionSheetState
                     width: double.infinity,
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFD1FAE5),
+                      color: AppColors.successLight,
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFF10B981)),
+                      border: Border.all(color: AppColors.success),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -707,12 +708,12 @@ class _AssignmentSubmissionSheetState
                         Row(
                           children: [
                             const Icon(Icons.verified_rounded,
-                                color: Color(0xFF059669), size: 20),
+                                color: AppColors.successDark, size: 20),
                             const SizedBox(width: 8),
                             Text(
                               'Graded: $marks / 100',
                               style: const TextStyle(
-                                color: Color(0xFF065F46),
+                                color: AppColors.successText,
                                 fontWeight: FontWeight.bold,
                                 fontSize: 15,
                               ),
@@ -724,7 +725,7 @@ class _AssignmentSubmissionSheetState
                           Text(
                             'Feedback: $feedback',
                             style: const TextStyle(
-                                color: Color(0xFF065F46), fontSize: 13),
+                                color: AppColors.successText, fontSize: 13),
                           ),
                         ],
                       ],
@@ -766,7 +767,7 @@ class _AssignmentSubmissionSheetState
                     padding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F6),
+                      color: AppColors.surfaceGrey,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
@@ -798,13 +799,13 @@ class _AssignmentSubmissionSheetState
                     padding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F6),
+                      color: AppColors.surfaceGrey,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Row(
                       children: [
                         const Icon(Icons.check_circle_rounded,
-                            color: Color(0xFF059669), size: 20),
+                            color: AppColors.successDark, size: 20),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(

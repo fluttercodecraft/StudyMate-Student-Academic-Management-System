@@ -1,6 +1,7 @@
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:flutter/material.dart';
 import 'package:study_mate/services/course_service.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 
 class AddCourseScreen extends StatefulWidget {
@@ -96,7 +97,7 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FB),
+      backgroundColor: AppColors.backgroundLight,
 
       appBar: AppBar(
         title: const Text(
@@ -105,7 +106,7 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        backgroundColor: const Color(0xFF1355D6),
+        backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
       ),
@@ -123,7 +124,7 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF1355D6),
+                  color: AppColors.primary,
                   borderRadius: BorderRadius.circular(18),
                 ),
                 child: const Column(
@@ -162,7 +163,7 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1F2937),
+                  color: AppColors.textPrimary,
                 ),
               ),
 
@@ -246,7 +247,7 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
                 child: ElevatedButton(
                   onPressed: _isLoading ? null : _addCourse,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1355D6),
+                    backgroundColor: AppColors.primary,
                     foregroundColor: Colors.white,
                     disabledBackgroundColor: Colors.grey.shade400,
                     elevation: 0,
@@ -306,7 +307,7 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
       style: const TextStyle(
         fontSize: 13,
         fontWeight: FontWeight.bold,
-        color: Color(0xFF374151),
+        color: AppColors.textLabel,
       ),
     );
   }
@@ -323,7 +324,7 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
       ),
       prefixIcon: Icon(
         icon,
-        color: const Color(0xFF1355D6),
+        color: AppColors.primary,
       ),
       filled: true,
       fillColor: Colors.white,
@@ -338,13 +339,13 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
         borderSide: const BorderSide(
-          color: Color(0xFFE3E7EE),
+          color: AppColors.borderSoft,
         ),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
         borderSide: const BorderSide(
-          color: Color(0xFF1355D6),
+          color: AppColors.primary,
           width: 1.5,
         ),
       ),

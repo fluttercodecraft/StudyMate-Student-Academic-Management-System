@@ -1,17 +1,18 @@
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class TimetableScreen extends StatelessWidget {
   final Map<String, dynamic> profile;
 
   const TimetableScreen({super.key, this.profile = const {}});
 
-  static const Color primary = Color(0xFF1355D6);
-  static const Color primaryDark = Color(0xFF0B3A9E);
-  static const Color background = Color(0xFFF4F6FB);
-  static const Color textDark = Color(0xFF1F2937);
-  static const Color textGrey = Color(0xFF6B7280);
+  static const Color primary = AppColors.primary;
+  static const Color primaryDark = AppColors.primaryDark;
+  static const Color background = AppColors.background;
+  static const Color textDark = AppColors.textPrimary;
+  static const Color textGrey = AppColors.textSecondary;
 
   DateTime? _toDate(dynamic v) {
     if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
@@ -49,7 +50,7 @@ class TimetableScreen extends StatelessWidget {
     borderRadius: BorderRadius.circular(18),
     boxShadow: const [
       BoxShadow(
-        color: Color(0x0F1355D6),
+        color: AppColors.cardShadow,
         blurRadius: 14,
         offset: Offset(0, 5),
       ),
@@ -174,7 +175,7 @@ class TimetableScreen extends StatelessWidget {
               width: 82,
               padding: const EdgeInsets.symmetric(vertical: 14),
               decoration: BoxDecoration(
-                color: live ? primary : const Color(0xFFE8EFFF),
+                color: live ? primary : AppColors.primaryLight,
                 borderRadius: const BorderRadius.horizontal(
                   left: Radius.circular(18),
                 ),
@@ -229,13 +230,13 @@ class TimetableScreen extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFD1FAE5),
+                              color: AppColors.successLight,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Text(
                               'Live now',
                               style: TextStyle(
-                                color: Color(0xFF059669),
+                                color: AppColors.successDark,
                                 fontSize: 10,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -317,7 +318,7 @@ class TimetableScreen extends StatelessWidget {
               width: 85,
               height: 85,
               decoration: BoxDecoration(
-                color: const Color(0xFFE8EFFF),
+                color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(25),
               ),
               child: Icon(icon, color: primary, size: 42),

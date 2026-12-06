@@ -2,6 +2,7 @@ import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:study_mate/features/teacher/screens/add_class_screen.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class TeacherClassesScreen extends StatefulWidget {
   const TeacherClassesScreen({super.key});
@@ -11,9 +12,9 @@ class TeacherClassesScreen extends StatefulWidget {
 }
 
 class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
-  static const Color ink = Color(0xFF1B1F3B);
-  static const Color paper = Color(0xFFF3F5FA);
-  static const Color violet = Color(0xFF6C5CE7);
+  static const Color ink = AppColors.teacherDark;
+  static const Color paper = AppColors.teacherBackground;
+  static const Color violet = AppColors.secondary;
 
   bool _showPast = false;
 
@@ -153,7 +154,7 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [ink, Color(0xFF3B3F8F)],
+          colors: [ink, AppColors.teacherDarkEnd],
         ),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
       ),
@@ -188,7 +189,7 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
           color: selected ? violet : Colors.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? violet : const Color(0xFFE6EAF0),
+            color: selected ? violet : AppColors.borderLight,
           ),
         ),
         child: Text(

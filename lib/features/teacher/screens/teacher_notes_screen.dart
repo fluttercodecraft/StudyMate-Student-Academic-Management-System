@@ -3,15 +3,16 @@ import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:study_mate/features/teacher/screens/add_note_screen.dart';
 import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 /// Teacher side of Notes: lists the notes this teacher posted, with delete.
 class TeacherNotesScreen extends StatelessWidget {
   const TeacherNotesScreen({super.key});
 
-  static const Color ink = Color(0xFF1B1F3B);
-  static const Color paper = Color(0xFFF3F5FA);
-  static const Color violet = Color(0xFF6C5CE7);
-  static const Color textGrey = Color(0xFF6B7280);
+  static const Color ink = AppColors.teacherDark;
+  static const Color paper = AppColors.teacherBackground;
+  static const Color violet = AppColors.secondary;
+  static const Color textGrey = AppColors.textSecondary;
 
   String _date(dynamic ms) {
     if (ms is! int) return '';
@@ -237,7 +238,7 @@ class TeacherNotesScreen extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [ink, Color(0xFF3B3F8F)],
+          colors: [ink, AppColors.teacherDarkEnd],
         ),
         borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
       ),

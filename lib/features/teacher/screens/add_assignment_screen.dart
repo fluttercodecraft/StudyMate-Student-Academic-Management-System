@@ -1,6 +1,7 @@
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class AddAssignmentScreen extends StatefulWidget {
   const AddAssignmentScreen({super.key});
@@ -10,11 +11,11 @@ class AddAssignmentScreen extends StatefulWidget {
 }
 
 class _AddAssignmentScreenState extends State<AddAssignmentScreen> {
-  static const Color primary = Color(0xFF6C5CE7);
-  static const Color primaryDark = Color(0xFF1B1F3B);
-  static const Color background = Color(0xFFF3F5FA);
-  static const Color textDark = Color(0xFF1F2937);
-  static const Color textGrey = Color(0xFF6B7280);
+  static const Color primary = AppColors.secondary;
+  static const Color primaryDark = AppColors.teacherDark;
+  static const Color background = AppColors.teacherBackground;
+  static const Color textDark = AppColors.textPrimary;
+  static const Color textGrey = AppColors.textSecondary;
 
   final TextEditingController _titleCtrl = TextEditingController();
   final TextEditingController _descCtrl = TextEditingController();
@@ -489,11 +490,11 @@ class _AddAssignmentScreenState extends State<AddAssignmentScreen> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: Color(0xFFE6EAF0)),
+        borderSide: const BorderSide(color: AppColors.borderLight),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: Color(0xFFE6EAF0)),
+        borderSide: const BorderSide(color: AppColors.borderLight),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
@@ -560,7 +561,7 @@ class _AddAssignmentScreenState extends State<AddAssignmentScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: const Color(0xFFE6EAF0)),
+          border: Border.all(color: AppColors.borderLight),
         ),
         child: const SizedBox(
           width: 20,
@@ -575,12 +576,12 @@ class _AddAssignmentScreenState extends State<AddAssignmentScreen> {
         width: double.infinity,
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFFFEF3C7),
+          color: AppColors.warningLight,
           borderRadius: BorderRadius.circular(15),
         ),
         child: const Text(
           'You have no courses yet. Create a course first.',
-          style: TextStyle(color: Color(0xFF92400E), fontSize: 13),
+          style: TextStyle(color: AppColors.warningText, fontSize: 13),
         ),
       );
     }
@@ -617,7 +618,7 @@ class _AddAssignmentScreenState extends State<AddAssignmentScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: const Color(0xFFE6EAF0)),
+          border: Border.all(color: AppColors.borderLight),
         ),
         child: Row(
           children: [

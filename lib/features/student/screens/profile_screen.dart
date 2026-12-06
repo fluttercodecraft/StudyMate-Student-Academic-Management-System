@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
 import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class StudentProfileScreen extends StatefulWidget {
   const StudentProfileScreen({super.key});
@@ -138,9 +139,9 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 const SizedBox(height: 12),
                 ListTile(
                   leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFE8EFFF),
+                    backgroundColor: AppColors.primaryLight,
                     child: Icon(Icons.photo_library_rounded,
-                        color: Color(0xFF1355D6)),
+                        color: AppColors.primary),
                   ),
                   title: const Text('Choose from Gallery'),
                   onTap: () {
@@ -151,12 +152,12 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 if (profileImageUrl != null && profileImageUrl.isNotEmpty)
                   ListTile(
                     leading: const CircleAvatar(
-                      backgroundColor: Color(0xFFFEE2E2),
+                      backgroundColor: AppColors.errorLight,
                       child: Icon(Icons.delete_outline_rounded,
-                          color: Color(0xFFEF4444)),
+                          color: AppColors.error),
                     ),
                     title: const Text('Remove Photo',
-                        style: TextStyle(color: Color(0xFFEF4444))),
+                        style: TextStyle(color: AppColors.error)),
                     onTap: () {
                       Navigator.pop(context);
                       _removeProfilePicture();
@@ -245,7 +246,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       SnackBar(
         content: Text(message),
         backgroundColor:
-            isError ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+            isError ? AppColors.error : AppColors.success,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
@@ -267,7 +268,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Logout',
-                style: TextStyle(color: Color(0xFFEF4444))),
+                style: TextStyle(color: AppColors.error)),
           ),
         ],
       ),
@@ -301,7 +302,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(
-              child: CircularProgressIndicator(color: Color(0xFF1355D6)),
+              child: CircularProgressIndicator(color: AppColors.primary),
             ),
           );
         }
@@ -320,7 +321,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
         final String? photoUrl = data['profileImageUrl'] ?? user.photoURL;
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF4F6FB),
+          backgroundColor: AppColors.background,
           body: SingleChildScrollView(
             child: Column(
               children: [
@@ -387,7 +388,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
           16, MediaQuery.of(context).padding.top + 10, 16, 28),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF1355D6), Color(0xFF0B3A9E)],
+          colors: [AppColors.primary, AppColors.primaryDark],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -426,7 +427,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 ),
                 child: CircleAvatar(
                   radius: 46,
-                  backgroundColor: const Color(0xFFE8EFFF),
+                  backgroundColor: AppColors.primaryLight,
                   backgroundImage: photoUrl != null && photoUrl.isNotEmpty
                       ? NetworkImage(photoUrl)
                       : null,
@@ -436,7 +437,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                           style: const TextStyle(
                             fontSize: 34,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF1355D6),
+                            color: AppColors.primary,
                           ),
                         )
                       : null,
@@ -452,7 +453,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: const BoxDecoration(
-                      color: Color(0xFF6C5CE7),
+                      color: AppColors.secondary,
                       shape: BoxShape.circle,
                     ),
                     child: _isUploading
@@ -521,7 +522,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(color: AppColors.border),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -540,7 +541,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF1E293B),
+                  color: AppColors.textDark,
                 ),
               ),
               const Spacer(),
@@ -550,7 +551,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                   child: const Text(
                     'Edit',
                     style: TextStyle(
-                      color: Color(0xFF1355D6),
+                      color: AppColors.primary,
                       fontWeight: FontWeight.bold,
                       fontSize: 13,
                     ),
@@ -574,15 +575,15 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
             width: 36,
             height: 36,
             decoration: BoxDecoration(
-              color: const Color(0xFFF1F5F9),
+              color: AppColors.surfaceSoft,
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: const Color(0xFF64748B), size: 18),
+            child: Icon(icon, color: AppColors.textMuted, size: 18),
           ),
           const SizedBox(width: 12),
           Text(
             label,
-            style: const TextStyle(color: Color(0xFF64748B), fontSize: 13.5),
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 13.5),
           ),
           const Spacer(),
           Text(
@@ -590,7 +591,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
             style: const TextStyle(
               fontWeight: FontWeight.w600,
               fontSize: 13.5,
-              color: Color(0xFF1E293B),
+              color: AppColors.textDark,
             ),
           ),
         ],
@@ -606,7 +607,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     bool isDestructive = false,
   }) {
     final color =
-        isDestructive ? const Color(0xFFEF4444) : const Color(0xFF1355D6);
+        isDestructive ? AppColors.error : AppColors.primary;
 
     return InkWell(
       onTap: onTap,
@@ -634,14 +635,14 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 14,
-                      color: isDestructive ? color : const Color(0xFF1E293B),
+                      color: isDestructive ? color : AppColors.textDark,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
                     style: const TextStyle(
-                        color: Color(0xFF64748B), fontSize: 12),
+                        color: AppColors.textMuted, fontSize: 12),
                   ),
                 ],
               ),

@@ -5,6 +5,7 @@ import 'package:study_mate/features/auth/screens/forgot_password_screen.dart';
 import 'package:study_mate/features/auth/screens/register_screen.dart';
 import 'package:study_mate/features/student/screens/student_dashboard_screen.dart';
 import 'package:study_mate/features/teacher/screens/teacher_dashboard_screen.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -51,7 +52,7 @@ class _LoginScreenState extends State<LoginScreen> {
             ],
           ),
           backgroundColor:
-              isSuccess ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+              isSuccess ? AppColors.success : AppColors.error,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -211,7 +212,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF4F6FB),
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -230,14 +231,14 @@ class _LoginScreenState extends State<LoginScreen> {
                         height: 80,
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
-                            colors: [Color(0xFF1355D6), Color(0xFF6C5CE7)],
+                            colors: [AppColors.primary, AppColors.secondary],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
                           borderRadius: BorderRadius.circular(22),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF1355D6).withValues(alpha: 0.3),
+                              color: AppColors.primary.withValues(alpha: 0.3),
                               blurRadius: 18,
                               offset: const Offset(0, 8),
                             ),
@@ -257,7 +258,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         style: TextStyle(
                           fontSize: 28,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF1E293B),
+                          color: AppColors.textDark,
                           letterSpacing: -0.5,
                         ),
                       ),
@@ -279,7 +280,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                        border: Border.all(color: AppColors.border),
                         boxShadow: [
                           BoxShadow(
                             color: Colors.black.withValues(alpha: 0.04),
@@ -296,7 +297,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 13.5,
-                              color: Color(0xFF334155),
+                              color: AppColors.textSlate,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -319,7 +320,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             decoration: InputDecoration(
                               hintText: 'student@university.edu',
                               prefixIcon: const Icon(Icons.email_outlined,
-                                  color: Color(0xFF64748B), size: 20),
+                                  color: AppColors.textMuted, size: 20),
                             ),
                           ),
                           const SizedBox(height: 20),
@@ -328,7 +329,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             style: TextStyle(
                               fontWeight: FontWeight.w600,
                               fontSize: 13.5,
-                              color: Color(0xFF334155),
+                              color: AppColors.textSlate,
                             ),
                           ),
                           const SizedBox(height: 8),
@@ -349,13 +350,13 @@ class _LoginScreenState extends State<LoginScreen> {
                             decoration: InputDecoration(
                               hintText: 'Enter your password',
                               prefixIcon: const Icon(Icons.lock_outline_rounded,
-                                  color: Color(0xFF64748B), size: 20),
+                                  color: AppColors.textMuted, size: 20),
                               suffixIcon: IconButton(
                                 icon: Icon(
                                   _passwordVisible
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined,
-                                  color: const Color(0xFF64748B),
+                                  color: AppColors.textMuted,
                                   size: 20,
                                 ),
                                 onPressed: () {
@@ -389,7 +390,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: const Text(
                                 'Forgot Password?',
                                 style: TextStyle(
-                                  color: Color(0xFF1355D6),
+                                  color: AppColors.primary,
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13,
                                 ),
@@ -403,10 +404,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: ElevatedButton(
                               onPressed: _loading ? null : _loginUser,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF1355D6),
+                                backgroundColor: AppColors.primary,
                                 foregroundColor: Colors.white,
                                 elevation: 2,
-                                shadowColor: const Color(0xFF1355D6)
+                                shadowColor: AppColors.primary
                                     .withValues(alpha: 0.35),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
@@ -466,7 +467,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: const Text(
                               'Create Account',
                               style: TextStyle(
-                                color: Color(0xFF1355D6),
+                                color: AppColors.primary,
                                 fontWeight: FontWeight.w700,
                                 fontSize: 14,
                               ),

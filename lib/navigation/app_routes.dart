@@ -52,3 +52,4 @@ class AppRoutes {
         teacherClasses: (_) => const TeacherClassesScreen(),
       };
 }
+

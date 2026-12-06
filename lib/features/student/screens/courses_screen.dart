@@ -1,6 +1,7 @@
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:study_mate/features/student/screens/course_details_screen.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -10,11 +11,11 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
-  static const Color primary = Color(0xFF1355D6);
-  static const Color primaryDark = Color(0xFF0B3A9E);
-  static const Color background = Color(0xFFF4F6FB);
-  static const Color textDark = Color(0xFF1F2937);
-  static const Color textGrey = Color(0xFF6B7280);
+  static const Color primary = AppColors.primary;
+  static const Color primaryDark = AppColors.primaryDark;
+  static const Color background = AppColors.background;
+  static const Color textDark = AppColors.textPrimary;
+  static const Color textGrey = AppColors.textSecondary;
 
   final DatabaseReference _coursesRef =
   SupabaseDatabase.instance.ref('courses');
@@ -26,7 +27,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
     borderRadius: BorderRadius.circular(18),
     boxShadow: const [
       BoxShadow(
-        color: Color(0x0F1355D6),
+        color: AppColors.cardShadow,
         blurRadius: 14,
         offset: Offset(0, 5),
       ),
@@ -249,7 +250,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                     width: 52,
                     height: 52,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE8EFFF),
+                      color: AppColors.primaryLight,
                       borderRadius: BorderRadius.circular(15),
                     ),
                     child: const Icon(
@@ -280,7 +281,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE8EFFF),
+                            color: AppColors.primaryLight,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -356,7 +357,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
               width: 85,
               height: 85,
               decoration: BoxDecoration(
-                color: const Color(0xFFE8EFFF),
+                color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(25),
               ),
               child: Icon(icon, color: primary, size: 42),
