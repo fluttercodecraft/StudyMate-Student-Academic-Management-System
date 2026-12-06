@@ -1,37 +1,24 @@
+import 'package:flutter/material.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
-import 'package:flutter/material.dart';
-import 'package:study_mate/features/teacher/screens/add_quiz_screen.dart';
-import 'package:study_mate/features/teacher/screens/add_course_screen.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/core/utils/date_formatter.dart';
+import 'package:study_mate/core/widgets/custom_card.dart';
+import 'package:study_mate/features/student/screens/notifications_screen.dart';
 import 'package:study_mate/features/teacher/screens/add_assignment_screen.dart';
 import 'package:study_mate/features/teacher/screens/add_class_screen.dart';
+import 'package:study_mate/features/teacher/screens/add_course_screen.dart';
+import 'package:study_mate/features/teacher/screens/add_quiz_screen.dart';
 import 'package:study_mate/features/teacher/screens/teacher_assignments_screen.dart';
-import 'package:study_mate/features/teacher/screens/teacher_marks_screen.dart';
 import 'package:study_mate/features/teacher/screens/teacher_attendance_screen.dart';
 import 'package:study_mate/features/teacher/screens/teacher_classes_screen.dart';
+import 'package:study_mate/features/teacher/screens/teacher_marks_screen.dart';
 import 'package:study_mate/features/teacher/screens/teacher_notes_screen.dart';
 import 'package:study_mate/features/teacher/screens/teacher_quizzes_screen.dart';
-import 'package:study_mate/features/student/screens/notifications_screen.dart';
-import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/navigation/app_routes.dart';
 
 class TeacherDashboard extends StatelessWidget {
   const TeacherDashboard({super.key});
-
-  static const Color ink = AppColors.teacherDark;
-  static const Color paper = AppColors.teacherBackground;
-  static const Color violet = AppColors.secondary;
-  static const Color coral = AppColors.coral;
-  static const Color teal = AppColors.teal;
-  static const Color amber = AppColors.warning;
-
-  String _greeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
-  }
-
-
 
   void _open(BuildContext context, Widget screen) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
@@ -50,12 +37,12 @@ class TeacherDashboard extends StatelessWidget {
       builder: (context, userSnapshot) {
         final raw = userSnapshot.data?.snapshot.value;
         final data =
-        raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+            raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
         final teacherName =
-        (data['name'] ?? user.displayName ?? 'Teacher').toString();
+            (data['name'] ?? user.displayName ?? 'Teacher').toString();
 
         return Scaffold(
-          backgroundColor: paper,
+          backgroundColor: AppColors.teacherBackground,
           body: SingleChildScrollView(
             child: Column(
               children: [
@@ -79,7 +66,7 @@ class TeacherDashboard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
-                          color: ink,
+                          color: AppColors.teacherDark,
                         ),
                       ),
                       const SizedBox(height: 14),
@@ -103,7 +90,7 @@ class TeacherDashboard extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [ink, AppColors.teacherDarkEnd],
+          colors: [AppColors.teacherDark, AppColors.teacherDarkEnd],
         ),
         borderRadius: BorderRadius.only(
           bottomLeft: Radius.circular(40),
@@ -120,12 +107,17 @@ class TeacherDashboard extends StatelessWidget {
               Row(
                 children: [
                   GestureDetector(
-                    onTap: () =>
-                        Navigator.pushNamed(context, '/teacherProfile'),
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.teacherProfile,
+                    ),
                     child: const CircleAvatar(
                       radius: 23,
-                      backgroundColor: Colors.white,
-                      child: Icon(Icons.person_rounded, color: ink),
+                      backgroundColor: AppColors.surface,
+                      child: Icon(
+                        Icons.person_rounded,
+                        color: AppColors.teacherDark,
+                      ),
                     ),
                   ),
                   const Spacer(),
@@ -135,10 +127,11 @@ class TeacherDashboard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: IconButton(
-                      onPressed: () => _open(context, const NotificationsScreen()),
+                      onPressed: () =>
+                          _open(context, const NotificationsScreen()),
                       icon: const Icon(
                         Icons.notifications_none_rounded,
-                        color: Colors.white,
+                        color: AppColors.surface,
                       ),
                     ),
                   ),
@@ -146,7 +139,7 @@ class TeacherDashboard extends StatelessWidget {
               ),
               const SizedBox(height: 28),
               Text(
-                '${_greeting()},',
+                '${DateFormatter.greeting()},',
                 style: const TextStyle(color: Colors.white70, fontSize: 15),
               ),
               const SizedBox(height: 2),
@@ -155,7 +148,7 @@ class TeacherDashboard extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   fontSize: 30,
                   fontWeight: FontWeight.w700,
                 ),
@@ -176,11 +169,11 @@ class TeacherDashboard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
-            color: ink.withValues(alpha: 0.10),
+            color: AppColors.teacherDark.withValues(alpha: 0.10),
             blurRadius: 24,
             offset: const Offset(0, 10),
           ),
@@ -188,68 +181,48 @@ class TeacherDashboard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _teacherCourseCount(teacherId),
+          _streamCount(
+            node: 'courses',
+            label: 'Courses',
+            color: AppColors.secondary,
+            predicate: (v) => v['teacherId']?.toString() == teacherId,
+          ),
           _divider(),
-          _studentCount(),
+          _streamCount(
+            node: 'users',
+            label: 'Students',
+            color: AppColors.teal,
+            predicate: (v) => v['role']?.toString().toLowerCase() == 'student',
+          ),
           _divider(),
-          _teacherAssignmentCount(teacherId),
+          _streamCount(
+            node: 'assignments',
+            label: 'Assignments',
+            color: AppColors.coral,
+            predicate: (v) => v['teacherId']?.toString() == teacherId,
+          ),
         ],
       ),
     );
   }
 
-  /// Courses are stored in Realtime Database.
-  Widget _teacherCourseCount(String teacherId) {
+  Widget _streamCount({
+    required String node,
+    required String label,
+    required Color color,
+    required bool Function(Map<dynamic, dynamic>) predicate,
+  }) {
     return StreamBuilder<DatabaseEvent>(
-      stream: SupabaseDatabase.instance.ref('courses').onValue,
-      builder: (context, snapshot) {
-        var count = 0;
-        final v = snapshot.data?.snapshot.value;
-
-        if (v is Map) {
-          for (final course in v.values) {
-            if (course is Map && course['teacherId']?.toString() == teacherId) {
-              count++;
-            }
-          }
-        }
-
-        return _stat('Courses', '$count', violet);
-      },
-    );
-  }
-
-  /// Students are all users with the student role (Realtime Database).
-  Widget _studentCount() {
-    return StreamBuilder<DatabaseEvent>(
-      stream: SupabaseDatabase.instance.ref('users').onValue,
-      builder: (context, snapshot) {
+      stream: SupabaseDatabase.instance.ref(node).onValue,
+      builder: (_, snapshot) {
         var count = 0;
         final v = snapshot.data?.snapshot.value;
         if (v is Map) {
-          for (final u in v.values) {
-            if (u is Map && u['role']?.toString().toLowerCase() == 'student') {
-              count++;
-            }
+          for (final item in v.values) {
+            if (item is Map && predicate(item)) count++;
           }
         }
-        return _stat('Students', '$count', teal);
-      },
-    );
-  }
-
-  Widget _teacherAssignmentCount(String teacherId) {
-    return StreamBuilder<DatabaseEvent>(
-      stream: SupabaseDatabase.instance.ref('assignments').onValue,
-      builder: (context, snapshot) {
-        var count = 0;
-        final v = snapshot.data?.snapshot.value;
-        if (v is Map) {
-          for (final a in v.values) {
-            if (a is Map && a['teacherId']?.toString() == teacherId) count++;
-          }
-        }
-        return _stat('Assignments', '$count', coral);
+        return _stat(label, '$count', color);
       },
     );
   }
@@ -269,7 +242,10 @@ class TeacherDashboard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: AppColors.textSecondary,
+            ),
           ),
         ],
       ),
@@ -277,7 +253,7 @@ class TeacherDashboard extends StatelessWidget {
   }
 
   Widget _divider() {
-    return Container(width: 1, height: 35, color: Colors.grey.shade200);
+    return Container(width: 1, height: 35, color: AppColors.border);
   }
 
   Widget _createContent(BuildContext context) {
@@ -293,7 +269,7 @@ class TeacherDashboard extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [coral, AppColors.coralEnd],
+              colors: [AppColors.coral, AppColors.coralEnd],
             ),
           ),
           child: const Row(
@@ -305,7 +281,7 @@ class TeacherDashboard extends StatelessWidget {
                     Text(
                       'Create classroom content',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: AppColors.surface,
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
                       ),
@@ -314,7 +290,7 @@ class TeacherDashboard extends StatelessWidget {
                     Text(
                       'Create courses, assignments, quizzes and classes.',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: AppColors.surface,
                         fontSize: 13,
                         height: 1.4,
                       ),
@@ -325,8 +301,8 @@ class TeacherDashboard extends StatelessWidget {
               SizedBox(width: 16),
               CircleAvatar(
                 radius: 28,
-                backgroundColor: Colors.white,
-                child: Icon(Icons.add_rounded, color: coral, size: 32),
+                backgroundColor: AppColors.surface,
+                child: Icon(Icons.add_rounded, color: AppColors.coral, size: 32),
               ),
             ],
           ),
@@ -381,128 +357,96 @@ class TeacherDashboard extends StatelessWidget {
     return ListTile(
       onTap: onTap,
       leading: CircleAvatar(
-        backgroundColor: violet.withValues(alpha: .1),
-        child: Icon(icon, color: violet),
+        backgroundColor: AppColors.secondary.withValues(alpha: .1),
+        child: Icon(icon, color: AppColors.secondary),
       ),
-      title: Text(
-        title,
-        style: const TextStyle(fontWeight: FontWeight.bold),
-      ),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
       trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 15),
     );
   }
 
   Widget _classroomTiles(BuildContext context) {
-    return Column(
-      children: [
-        _tile(
-          icon: Icons.menu_book_rounded,
-          title: 'My Courses',
-          subtitle: 'Create and manage your courses',
-          color: violet,
-          onTap: () => Navigator.pushNamed(context, '/teacherCourses'),
-        ),
-        const SizedBox(height: 12),
-        _tile(
-          icon: Icons.assignment_rounded,
-          title: 'Assignments',
-          subtitle: 'Create and review student work',
-          color: coral,
-          onTap: () => _open(context, const TeacherAssignmentsScreen()),
-        ),
-        const SizedBox(height: 12),
-        _tile(
-          icon: Icons.quiz_rounded,
-          title: 'Quizzes',
-          subtitle: 'Create and manage quizzes',
-          color: amber,
-          onTap: () => _open(context, const TeacherQuizzesScreen()),
-        ),
-        const SizedBox(height: 12),
-        _tile(
-          icon: Icons.fact_check_rounded,
-          title: 'Attendance',
-          subtitle: 'Record student attendance',
-          color: teal,
-          onTap: () => _open(context, const TeacherAttendanceScreen()),
-        ),
-        const SizedBox(height: 12),
-        _tile(
-          icon: Icons.grade_rounded,
-          title: 'Marks',
-          subtitle: 'Enter and manage student marks',
-          color: ink,
-          onTap: () => _open(context, const TeacherMarksScreen()),
-        ),
-        const SizedBox(height: 12),
-        _tile(
-          icon: Icons.calendar_month_rounded,
-          title: 'Classes',
-          subtitle: 'Create and manage class schedules',
-          color: violet,
-          onTap: () => _open(context, const TeacherClassesScreen()),
-        ),
-        const SizedBox(height: 12),
-        _tile(
-          icon: Icons.sticky_note_2_rounded,
-          title: 'Notes',
-          subtitle: 'Upload learning material',
-          color: teal,
-          onTap: () => _open(context, const TeacherNotesScreen()),
-        ),
-      ],
-    );
-  }
+    final items = [
+      (
+        icon: Icons.menu_book_rounded,
+        title: 'My Courses',
+        subtitle: 'Create and manage your courses',
+        color: AppColors.secondary,
+        onTap: () => Navigator.pushNamed(context, AppRoutes.teacherCourses),
+      ),
+      (
+        icon: Icons.assignment_rounded,
+        title: 'Assignments',
+        subtitle: 'Create and review student work',
+        color: AppColors.coral,
+        onTap: () => _open(context, const TeacherAssignmentsScreen()),
+      ),
+      (
+        icon: Icons.quiz_rounded,
+        title: 'Quizzes',
+        subtitle: 'Create and manage quizzes',
+        color: AppColors.warning,
+        onTap: () => _open(context, const TeacherQuizzesScreen()),
+      ),
+      (
+        icon: Icons.fact_check_rounded,
+        title: 'Attendance',
+        subtitle: 'Record student attendance',
+        color: AppColors.teal,
+        onTap: () => _open(context, const TeacherAttendanceScreen()),
+      ),
+      (
+        icon: Icons.grade_rounded,
+        title: 'Marks',
+        subtitle: 'Enter and manage student marks',
+        color: AppColors.teacherDark,
+        onTap: () => _open(context, const TeacherMarksScreen()),
+      ),
+      (
+        icon: Icons.calendar_month_rounded,
+        title: 'Classes',
+        subtitle: 'Create and manage class schedules',
+        color: AppColors.secondary,
+        onTap: () => _open(context, const TeacherClassesScreen()),
+      ),
+      (
+        icon: Icons.sticky_note_2_rounded,
+        title: 'Notes',
+        subtitle: 'Upload learning material',
+        color: AppColors.teal,
+        onTap: () => _open(context, const TeacherNotesScreen()),
+      ),
+    ];
 
-  Widget _tile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: color.withValues(alpha: .18)),
-          ),
+    return Column(
+      children: items.map((item) {
+        return AppCard(
+          onTap: item.onTap,
+          borderRadius: 20,
+          hasShadow: false,
+          borderColor: item.color.withValues(alpha: .18),
           child: Row(
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(icon, color: color),
-              ),
+              IconBadge(icon: item.icon, color: item.color),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      title,
+                      item.title,
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: ink,
+                        color: AppColors.teacherDark,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      subtitle,
-                      style: TextStyle(
+                      item.subtitle,
+                      style: const TextStyle(
                         fontSize: 12,
-                        color: Colors.grey.shade600,
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
@@ -511,12 +455,12 @@ class TeacherDashboard extends StatelessWidget {
               const Icon(
                 Icons.arrow_forward_ios_rounded,
                 size: 15,
-                color: Colors.grey,
+                color: AppColors.textSecondary,
               ),
             ],
           ),
-        ),
-      ),
+        );
+      }).toList(),
     );
   }
 }

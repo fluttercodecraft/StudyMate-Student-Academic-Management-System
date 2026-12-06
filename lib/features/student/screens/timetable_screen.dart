@@ -1,82 +1,39 @@
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/core/utils/date_formatter.dart';
+import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/widgets/custom_app_bar.dart';
+import 'package:study_mate/core/widgets/custom_card.dart';
+import 'package:study_mate/core/widgets/empty_state.dart';
 
 class TimetableScreen extends StatelessWidget {
   final Map<String, dynamic> profile;
 
   const TimetableScreen({super.key, this.profile = const {}});
 
-  static const Color primary = AppColors.primary;
-  static const Color primaryDark = AppColors.primaryDark;
-  static const Color background = AppColors.background;
-  static const Color textDark = AppColors.textPrimary;
-  static const Color textGrey = AppColors.textSecondary;
-
-  DateTime? _toDate(dynamic v) {
-    if (v is int) return DateTime.fromMillisecondsSinceEpoch(v);
-    if (v is double) return DateTime.fromMillisecondsSinceEpoch(v.toInt());
-    if (v is String) {
-      final parsedInt = int.tryParse(v);
-      if (parsedInt != null) return DateTime.fromMillisecondsSinceEpoch(parsedInt);
-      return DateTime.tryParse(v);
-    }
-    return null;
-  }
-
-  String _dayLabel(DateTime d) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final that = DateTime(d.year, d.month, d.day);
-    final diff = that.difference(today).inDays;
-
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Tomorrow';
-
-    const days = [
-      'Monday', 'Tuesday', 'Wednesday', 'Thursday',
-      'Friday', 'Saturday', 'Sunday'
-    ];
-    const m = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-    return '${days[d.weekday - 1]}, ${d.day} ${m[d.month - 1]}';
-  }
-
-  BoxDecoration _card() => BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(18),
-    boxShadow: const [
-      BoxShadow(
-        color: AppColors.cardShadow,
-        blurRadius: 14,
-        offset: Offset(0, 5),
-      ),
-    ],
-  );
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: AppColors.background,
       body: Column(
         children: [
-          _header(context),
+          const AppGradientHeader(
+            title: 'Timetable',
+            icon: Icons.calendar_month_rounded,
+          ),
           Expanded(
             child: StreamBuilder<DatabaseEvent>(
               stream: SupabaseDatabase.instance.ref('classes').onValue,
               builder: (context, snap) {
                 if (snap.hasError) {
-                  return _state(Icons.error_outline_rounded,
-                      'Unable to load timetable', '${snap.error}');
-                }
-                if (!snap.hasData) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: primary),
+                  return EmptyState(
+                    icon: Icons.error_outline_rounded,
+                    title: 'Unable to load timetable',
+                    message: '${snap.error}',
                   );
                 }
+                if (!snap.hasData) return const LoadingState();
 
                 final raw = snap.data!.snapshot.value;
                 final now = DateTime.now();
@@ -84,10 +41,10 @@ class TimetableScreen extends StatelessWidget {
                 final items = <Map<String, dynamic>>[];
 
                 if (raw is Map) {
-                  raw.forEach((key, value) {
+                  raw.forEach((_, value) {
                     if (value is Map) {
                       final c = Map<String, dynamic>.from(value);
-                      final s = _toDate(c['startAt']);
+                      final s = DateFormatter.parse(c['startAt']);
                       if (s != null &&
                           !s.isBefore(startOfToday) &&
                           matchesAcademic(c, profile)) {
@@ -97,21 +54,23 @@ class TimetableScreen extends StatelessWidget {
                   });
                 }
 
-                items.sort((a, b) => _toDate(a['startAt'])!
-                    .compareTo(_toDate(b['startAt'])!));
+                items.sort((a, b) => DateFormatter.parse(a['startAt'])!
+                    .compareTo(DateFormatter.parse(b['startAt'])!));
 
                 if (items.isEmpty) {
-                  return _state(
-                    Icons.calendar_month_rounded,
-                    'No upcoming classes',
-                    'Classes scheduled by your teachers will appear here.',
+                  return const EmptyState(
+                    icon: Icons.calendar_month_rounded,
+                    title: 'No upcoming classes',
+                    message:
+                        'Classes scheduled by your teachers will appear here.',
                   );
                 }
 
-                // Group by day, keeping order.
                 final groups = <String, List<Map<String, dynamic>>>{};
                 for (final c in items) {
-                  final label = _dayLabel(_toDate(c['startAt'])!);
+                  final label = DateFormatter.relativeDayLabel(
+                    DateFormatter.parse(c['startAt'])!,
+                  );
                   groups.putIfAbsent(label, () => []).add(c);
                 }
 
@@ -120,28 +79,8 @@ class TimetableScreen extends StatelessWidget {
                   children: [
                     for (final entry in groups.entries) ...[
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 10, top: 4),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 4,
-                              height: 18,
-                              decoration: BoxDecoration(
-                                color: primary,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              entry.key,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: textDark,
-                              ),
-                            ),
-                          ],
-                        ),
+                        padding: const EdgeInsets.only(top: 4),
+                        child: SectionHeader(title: entry.key),
                       ),
                       ...entry.value.map((c) => _classCard(context, c)),
                       const SizedBox(height: 10),
@@ -160,14 +99,14 @@ class TimetableScreen extends StatelessWidget {
     final subject = (c['subject'] ?? 'Class').toString();
     final teacher = (c['teacher'] ?? '').toString();
     final room = (c['room'] ?? '').toString();
-    final s = _toDate(c['startAt'])!;
-    final e = _toDate(c['endAt']);
+    final s = DateFormatter.parse(c['startAt'])!;
+    final e = DateFormatter.parse(c['endAt']);
     final now = DateTime.now();
     final live = !s.isAfter(now) && e != null && e.isAfter(now);
 
-    return Container(
+    return AppCard(
+      padding: EdgeInsets.zero,
       margin: const EdgeInsets.only(bottom: 10),
-      decoration: _card(),
       child: IntrinsicHeight(
         child: Row(
           children: [
@@ -175,7 +114,7 @@ class TimetableScreen extends StatelessWidget {
               width: 82,
               padding: const EdgeInsets.symmetric(vertical: 14),
               decoration: BoxDecoration(
-                color: live ? primary : AppColors.primaryLight,
+                color: live ? AppColors.primary : AppColors.primaryLight,
                 borderRadius: const BorderRadius.horizontal(
                   left: Radius.circular(18),
                 ),
@@ -186,7 +125,7 @@ class TimetableScreen extends StatelessWidget {
                   Text(
                     TimeOfDay.fromDateTime(s).format(context),
                     style: TextStyle(
-                      color: live ? Colors.white : primary,
+                      color: live ? AppColors.surface : AppColors.primary,
                       fontWeight: FontWeight.bold,
                       fontSize: 12.5,
                     ),
@@ -196,7 +135,9 @@ class TimetableScreen extends StatelessWidget {
                     Text(
                       TimeOfDay.fromDateTime(e).format(context),
                       style: TextStyle(
-                        color: live ? Colors.white70 : textGrey,
+                        color: live
+                            ? Colors.white70
+                            : AppColors.textSecondary,
                         fontSize: 11,
                       ),
                     ),
@@ -221,14 +162,16 @@ class TimetableScreen extends StatelessWidget {
                             style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 14.5,
-                              color: textDark,
+                              color: AppColors.textPrimary,
                             ),
                           ),
                         ),
                         if (live)
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             decoration: BoxDecoration(
                               color: AppColors.successLight,
                               borderRadius: BorderRadius.circular(8),
@@ -250,90 +193,15 @@ class TimetableScreen extends StatelessWidget {
                         if (teacher.isNotEmpty) teacher,
                         if (room.isNotEmpty) 'Room $room',
                       ].join('  •  '),
-                      style: const TextStyle(color: textGrey, fontSize: 12),
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _header(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-          12, MediaQuery.of(context).padding.top + 8, 18, 24),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [primary, primaryDark],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                color: Colors.white, size: 20),
-          ),
-          const Expanded(
-            child: Text(
-              'Timetable',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: Colors.white24,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(Icons.calendar_month_rounded,
-                color: Colors.white, size: 22),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _state(IconData icon, String title, String message) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 85,
-              height: 85,
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(25),
-              ),
-              child: Icon(icon, color: primary, size: 42),
-            ),
-            const SizedBox(height: 20),
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                    color: textDark)),
-            const SizedBox(height: 8),
-            Text(message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: textGrey, fontSize: 13, height: 1.5)),
           ],
         ),
       ),

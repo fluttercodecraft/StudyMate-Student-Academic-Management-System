@@ -1,12 +1,17 @@
 import 'dart:typed_data';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/services/supabase_storage.dart';
-import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:study_mate/features/auth/screens/login_screen.dart';
-import 'package:study_mate/core/widgets/academic_picker.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/core/utils/file_helper.dart';
+import 'package:study_mate/core/utils/ui_helper.dart';
+import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/widgets/custom_button.dart';
+import 'package:study_mate/core/widgets/custom_card.dart';
+import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/features/auth/screens/login_screen.dart';
 
 class StudentProfileScreen extends StatefulWidget {
   const StudentProfileScreen({super.key});
@@ -23,98 +28,111 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
 
   User? get currentUser => _auth.currentUser;
 
-  String _firstLetter(String name) {
-    if (name.trim().isEmpty) return '?';
-    return name.trim()[0].toUpperCase();
-  }
-
   Future<void> _changeProfilePicture() async {
     try {
-      final ImagePicker picker = ImagePicker();
-      final XFile? image = await picker.pickImage(
+      final picker = ImagePicker();
+      final image = await picker.pickImage(
         source: ImageSource.gallery,
         imageQuality: 75,
         maxWidth: 800,
       );
-
       if (image == null) return;
       final Uint8List bytes = await image.readAsBytes();
       await _uploadProfilePicture(bytes);
     } catch (e) {
-      _showMessage('Failed to select image: $e', isError: true);
+      if (mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Failed to select image: $e',
+          isSuccess: false,
+        );
+      }
     }
   }
 
   Future<void> _uploadProfilePicture(Uint8List imageBytes) async {
-    final User? user = currentUser;
+    final user = currentUser;
     if (user == null) return;
 
     setState(() => _isUploading = true);
 
     try {
-      final Reference storageReference = _storage
+      final ref = _storage
           .ref()
           .child('users')
           .child(user.uid)
           .child('profile')
           .child('profile.jpg');
 
-      await storageReference.putData(
+      await ref.putData(
         imageBytes,
         SettableMetadata(contentType: 'image/jpeg'),
       );
-      final String downloadUrl = await storageReference.getDownloadURL();
+      final downloadUrl = await ref.getDownloadURL();
 
-      // Update in Realtime Database
       await SupabaseDatabase.instance
           .ref('users/${user.uid}')
           .update({'profileImageUrl': downloadUrl});
-
       await user.updatePhotoURL(downloadUrl);
 
       if (mounted) {
         setState(() => _isUploading = false);
-        _showMessage('Profile picture updated successfully!');
+        UiHelper.showSnackBar(
+          context,
+          'Profile picture updated successfully!',
+          isSuccess: true,
+        );
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isUploading = false);
-        _showMessage('Failed to upload profile picture: $e', isError: true);
+        UiHelper.showSnackBar(
+          context,
+          'Failed to upload profile picture: $e',
+          isSuccess: false,
+        );
       }
     }
   }
 
   Future<void> _removeProfilePicture() async {
-    final User? user = currentUser;
+    final user = currentUser;
     if (user == null) return;
 
     setState(() => _isUploading = true);
 
     try {
       try {
-        final Reference storageReference = _storage
+        await _storage
             .ref()
             .child('users')
             .child(user.uid)
             .child('profile')
-            .child('profile.jpg');
-        await storageReference.delete();
+            .child('profile.jpg')
+            .delete();
       } catch (_) {}
 
       await SupabaseDatabase.instance
           .ref('users/${user.uid}')
           .update({'profileImageUrl': null});
-
       await user.updatePhotoURL(null);
 
       if (mounted) {
         setState(() => _isUploading = false);
-        _showMessage('Profile picture removed.');
+        UiHelper.showSnackBar(
+          context,
+          'Profile picture removed.',
+          isSuccess: true,
+        );
       }
     } catch (e) {
       if (mounted) {
         setState(() => _isUploading = false);
-        _showMessage('Failed to remove picture: $e', isError: true);
+        UiHelper.showSnackBar(
+          context,
+          'Failed to remove picture: $e',
+          isSuccess: false,
+        );
       }
     }
   }
@@ -125,58 +143,62 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'Profile Picture',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+      builder: (_) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Profile Picture',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.primaryLight,
+                  child: Icon(
+                    Icons.photo_library_rounded,
+                    color: AppColors.primary,
+                  ),
                 ),
-                const SizedBox(height: 12),
+                title: const Text('Choose from Gallery'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _changeProfilePicture();
+                },
+              ),
+              if (profileImageUrl != null && profileImageUrl.isNotEmpty)
                 ListTile(
                   leading: const CircleAvatar(
-                    backgroundColor: AppColors.primaryLight,
-                    child: Icon(Icons.photo_library_rounded,
-                        color: AppColors.primary),
+                    backgroundColor: AppColors.errorLight,
+                    child: Icon(
+                      Icons.delete_outline_rounded,
+                      color: AppColors.error,
+                    ),
                   ),
-                  title: const Text('Choose from Gallery'),
+                  title: const Text(
+                    'Remove Photo',
+                    style: TextStyle(color: AppColors.error),
+                  ),
                   onTap: () {
                     Navigator.pop(context);
-                    _changeProfilePicture();
+                    _removeProfilePicture();
                   },
                 ),
-                if (profileImageUrl != null && profileImageUrl.isNotEmpty)
-                  ListTile(
-                    leading: const CircleAvatar(
-                      backgroundColor: AppColors.errorLight,
-                      child: Icon(Icons.delete_outline_rounded,
-                          color: AppColors.error),
-                    ),
-                    title: const Text('Remove Photo',
-                        style: TextStyle(color: AppColors.error)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      _removeProfilePicture();
-                    },
-                  ),
-              ],
-            ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
   Future<void> _editAcademicProfile(Map<String, dynamic> currentData) async {
-    String? dept = currentData['department']?.toString();
-    int? sem = currentData['semester'] is int
-        ? currentData['semester']
+    var dept = currentData['department']?.toString();
+    var sem = currentData['semester'] is int
+        ? currentData['semester'] as int
         : int.tryParse(currentData['semester']?.toString() ?? '');
-    String? sec = currentData['section']?.toString();
+    var sec = currentData['section']?.toString();
 
     await showModalBottomSheet(
       context: context,
@@ -184,112 +206,88 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            return Padding(
-              padding: EdgeInsets.fromLTRB(
-                  20, 20, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Edit Academic Profile',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 16),
-                  AcademicPicker(
-                    department: dept,
-                    semester: sem,
-                    section: sec,
-                    onDepartment: (v) => setModalState(() => dept = v),
-                    onSemester: (v) => setModalState(() => sem = v),
-                    onSection: (v) => setModalState(() => sec = v),
-                  ),
-                  const SizedBox(height: 20),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton(
-                      onPressed: () async {
-                        final uid = currentUser?.uid;
-                        if (uid != null) {
-                          final updates = <String, dynamic>{};
-                          if (dept != null) updates['department'] = dept;
-                          if (sem != null) updates['semester'] = sem;
-                          if (sec != null) updates['section'] = sec;
-                          if (updates.isNotEmpty) {
-                            await SupabaseDatabase.instance
-                                .ref('users/$uid')
-                                .update(updates);
-                          }
-                        }
-                        if (context.mounted) Navigator.pop(context);
-                        _showMessage('Profile updated successfully!');
-                      },
-                      child: const Text('Save Changes'),
-                    ),
-                  ),
-                ],
+      builder: (_) => StatefulBuilder(
+        builder: (context, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            MediaQuery.of(context).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Edit Academic Profile',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  void _showMessage(String message, {bool isError = false}) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor:
-            isError ? AppColors.error : AppColors.success,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              const SizedBox(height: 16),
+              AcademicPicker(
+                department: dept,
+                semester: sem,
+                section: sec,
+                onDepartment: (v) => setModalState(() => dept = v),
+                onSemester: (v) => setModalState(() => sem = v),
+                onSection: (v) => setModalState(() => sec = v),
+              ),
+              const SizedBox(height: 20),
+              AppButton(
+                label: 'Save Changes',
+                height: 50,
+                onPressed: () async {
+                  final uid = currentUser?.uid;
+                  if (uid != null) {
+                    final updates = <String, dynamic>{
+                      'department': ?dept,
+                      'semester': ?sem,
+                      'section': ?sec,
+                    };
+                    if (updates.isNotEmpty) {
+                      await SupabaseDatabase.instance
+                          .ref('users/$uid')
+                          .update(updates);
+                    }
+                  }
+                  if (context.mounted) Navigator.pop(context);
+                  if (mounted) {
+                    UiHelper.showSnackBar(
+                      this.context,
+                      'Profile updated successfully!',
+                      isSuccess: true,
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Future<void> _logout() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Confirm Logout'),
-        content: const Text('Are you sure you want to log out of StudyMate?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Logout',
-                style: TextStyle(color: AppColors.error)),
-          ),
-        ],
-      ),
+    final ok = await UiHelper.confirmDialog(
+      context,
+      title: 'Confirm Logout',
+      message: 'Are you sure you want to log out of StudyMate?',
+      confirmLabel: 'Logout',
+      isDestructive: true,
     );
+    if (!ok) return;
 
-    if (ok == true) {
-      await _auth.signOut();
-      if (mounted) {
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (route) => false,
-        );
-      }
-    }
+    await _auth.signOut();
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final User? user = currentUser;
-
+    final user = currentUser;
     if (user == null) {
       return const Scaffold(
         body: Center(child: Text('No user is currently logged in.')),
@@ -300,25 +298,22 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       stream: SupabaseDatabase.instance.ref('users/${user.uid}').onValue,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            ),
-          );
+          return const Scaffold(body: LoadingState());
         }
 
         final raw = snapshot.data?.snapshot.value;
         final data =
             raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
 
-        final String name =
+        final name =
             (data['name'] ?? user.displayName ?? 'Student').toString();
-        final String email = (data['email'] ?? user.email ?? '').toString();
-        final String role = (data['role'] ?? 'Student').toString().toUpperCase();
-        final String department = (data['department'] ?? 'Not set').toString();
-        final String semester = data['semester']?.toString() ?? 'Not set';
-        final String section = (data['section'] ?? 'Not set').toString();
-        final String? photoUrl = data['profileImageUrl'] ?? user.photoURL;
+        final email = (data['email'] ?? user.email ?? '').toString();
+        final role = (data['role'] ?? 'Student').toString().toUpperCase();
+        final department = (data['department'] ?? 'Not set').toString();
+        final semester = data['semester']?.toString() ?? 'Not set';
+        final section = (data['section'] ?? 'Not set').toString();
+        final photoUrl =
+            (data['profileImageUrl'] ?? user.photoURL)?.toString();
 
         return Scaffold(
           backgroundColor: AppColors.background,
@@ -336,11 +331,22 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                         children: [
                           _infoRow(Icons.school_rounded, 'Role', role),
                           _infoRow(
-                              Icons.account_balance_rounded, 'Department', department),
-                          _infoRow(Icons.timeline_rounded, 'Semester',
-                              semester == 'Not set' ? semester : 'Semester $semester'),
-                          _infoRow(Icons.group_work_rounded, 'Section',
-                              section == 'Not set' ? section : 'Section $section'),
+                            Icons.account_balance_rounded,
+                            'Department',
+                            department,
+                          ),
+                          _infoRow(
+                            Icons.timeline_rounded,
+                            'Semester',
+                            semester == 'Not set'
+                                ? semester
+                                : 'Semester $semester',
+                          ),
+                          _infoRow(
+                            Icons.group_work_rounded,
+                            'Section',
+                            section == 'Not set' ? section : 'Section $section',
+                          ),
                         ],
                       ),
                       const SizedBox(height: 16),
@@ -353,10 +359,24 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                             subtitle: 'Send reset instructions to your email',
                             onTap: () async {
                               try {
-                                await _auth.sendPasswordResetEmail(email: email);
-                                _showMessage('Reset link sent to $email');
+                                await _auth.sendPasswordResetEmail(
+                                  email: email,
+                                );
+                                if (context.mounted) {
+                                  UiHelper.showSnackBar(
+                                    context,
+                                    'Reset link sent to $email',
+                                    isSuccess: true,
+                                  );
+                                }
                               } catch (e) {
-                                _showMessage('Failed: $e', isError: true);
+                                if (context.mounted) {
+                                  UiHelper.showSnackBar(
+                                    context,
+                                    'Failed: $e',
+                                    isSuccess: false,
+                                  );
+                                }
                               }
                             },
                           ),
@@ -380,12 +400,21 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     );
   }
 
-  Widget _header(BuildContext context, String name, String email, String role,
-      String? photoUrl) {
+  Widget _header(
+    BuildContext context,
+    String name,
+    String email,
+    String role,
+    String? photoUrl,
+  ) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-          16, MediaQuery.of(context).padding.top + 10, 16, 28),
+        16,
+        MediaQuery.of(context).padding.top + 10,
+        16,
+        28,
+      ),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           colors: [AppColors.primary, AppColors.primaryDark],
@@ -399,15 +428,18 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
           Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                    color: Colors.white, size: 20),
+                icon: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: AppColors.surface,
+                  size: 20,
+                ),
                 onPressed: () => Navigator.pop(context),
               ),
               const Spacer(),
               const Text(
                 'My Profile',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
                 ),
@@ -422,7 +454,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
               Container(
                 padding: const EdgeInsets.all(3),
                 decoration: const BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   shape: BoxShape.circle,
                 ),
                 child: CircleAvatar(
@@ -433,7 +465,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                       : null,
                   child: photoUrl == null || photoUrl.isEmpty
                       ? Text(
-                          _firstLetter(name),
+                          FileHelper.firstInitial(name),
                           style: const TextStyle(
                             fontSize: 34,
                             fontWeight: FontWeight.bold,
@@ -462,12 +494,12 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                             height: 14,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: AppColors.surface,
                             ),
                           )
                         : const Icon(
                             Icons.camera_alt_rounded,
-                            color: Colors.white,
+                            color: AppColors.surface,
                             size: 16,
                           ),
                   ),
@@ -479,7 +511,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
           Text(
             name,
             style: const TextStyle(
-              color: Colors.white,
+              color: AppColors.surface,
               fontSize: 22,
               fontWeight: FontWeight.bold,
             ),
@@ -493,13 +525,13 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.18),
+              color: AppColors.surface.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
               role,
               style: const TextStyle(
-                color: Colors.white,
+                color: AppColors.surface,
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.5,
@@ -516,21 +548,11 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     VoidCallback? onEdit,
     required List<Widget> children,
   }) {
-    return Container(
-      width: double.infinity,
+    return AppCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      margin: EdgeInsets.zero,
+      borderRadius: 20,
+      borderColor: AppColors.border,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -571,14 +593,13 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceSoft,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: AppColors.textMuted, size: 18),
+          IconBadge(
+            icon: icon,
+            color: AppColors.textMuted,
+            backgroundColor: AppColors.surfaceSoft,
+            size: 36,
+            iconSize: 18,
+            radius: 10,
           ),
           const SizedBox(width: 12),
           Text(
@@ -606,8 +627,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     required VoidCallback onTap,
     bool isDestructive = false,
   }) {
-    final color =
-        isDestructive ? AppColors.error : AppColors.primary;
+    final color = isDestructive ? AppColors.error : AppColors.primary;
 
     return InkWell(
       onTap: onTap,
@@ -616,14 +636,12 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(icon, color: color, size: 20),
+            IconBadge(
+              icon: icon,
+              color: color,
+              size: 40,
+              iconSize: 20,
+              radius: 12,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -642,13 +660,18 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                   Text(
                     subtitle,
                     style: const TextStyle(
-                        color: AppColors.textMuted, fontSize: 12),
+                      color: AppColors.textMuted,
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios_rounded,
-                size: 14, color: Colors.grey),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 14,
+              color: AppColors.textSecondary,
+            ),
           ],
         ),
       ),

@@ -1,8 +1,16 @@
+import 'package:flutter/material.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
-import 'package:flutter/material.dart';
-import 'package:study_mate/core/widgets/academic_picker.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/core/utils/date_formatter.dart';
+import 'package:study_mate/core/utils/file_helper.dart';
+import 'package:study_mate/core/utils/ui_helper.dart';
+import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/widgets/custom_app_bar.dart';
+import 'package:study_mate/core/widgets/custom_button.dart';
+import 'package:study_mate/core/widgets/custom_card.dart';
+import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
 
 class TeacherAttendanceScreen extends StatefulWidget {
   const TeacherAttendanceScreen({super.key});
@@ -13,12 +21,6 @@ class TeacherAttendanceScreen extends StatefulWidget {
 }
 
 class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
-  static const Color ink = AppColors.teacherDark;
-  static const Color emerald = AppColors.success;
-  static const Color coral = AppColors.error;
-  static const Color amber = AppColors.warning;
-  static const Color violet = AppColors.secondary;
-
   String? _selectedDepartment;
   int? _selectedSemester;
   String? _selectedSection;
@@ -30,7 +32,6 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   bool _loadingCourses = true;
   bool _saving = false;
 
-  // Map of studentId -> status ('present', 'absent', 'late')
   final Map<String, String> _attendanceState = {};
 
   @override
@@ -40,67 +41,45 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
   }
 
   Future<void> _loadCourses() async {
-    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
-    if (uid == null) {
-      setState(() => _loadingCourses = false);
-      return;
-    }
-
     try {
-      final snap = await SupabaseDatabase.instance.ref('courses').get();
-      final raw = snap.value;
-      final list = <Map<String, String>>[];
-
-      if (raw is Map) {
-        raw.forEach((k, v) {
-          if (v is Map && v['teacherId']?.toString() == uid) {
-            list.add({
-              'id': (v['courseId'] ?? k).toString(),
-              'name': (v['courseName'] ?? 'Course').toString(),
-              'code': (v['courseCode'] ?? '').toString(),
-            });
-          }
-        });
-      }
-
-      if (mounted) {
-        setState(() {
-          _courses = list;
-          if (list.isNotEmpty) {
-            _courseId = list.first['id'];
-            _courseName = list.first['name'];
-          }
-          _loadingCourses = false;
-        });
-      }
+      final list = await loadTeacherCourses();
+      if (!mounted) return;
+      setState(() {
+        _courses = list;
+        if (list.isNotEmpty) {
+          _courseId = list.first['id'];
+          _courseName = list.first['name'];
+        }
+        _loadingCourses = false;
+      });
     } catch (_) {
       if (mounted) setState(() => _loadingCourses = false);
     }
   }
 
-  String _dateKey(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
   Future<void> _saveAttendance(List<Map<String, dynamic>> students) async {
     if (students.isEmpty) {
-      _showMsg('No students to mark attendance for.', isError: true);
+      UiHelper.showSnackBar(
+        context,
+        'No students to mark attendance for.',
+        isSuccess: false,
+      );
       return;
     }
 
     setState(() => _saving = true);
 
     try {
-      final dateStr = _dateKey(_selectedDate);
+      final dateStr = DateFormatter.dateKey(_selectedDate);
       final teacherId = SupabaseAuthCompat.instance.currentUser?.uid ?? '';
-
-      final Map<String, dynamic> updates = {};
+      final updates = <String, dynamic>{};
 
       for (final student in students) {
-        final sid = student['uid'] ?? student['id'] ?? '';
+        final sid = (student['uid'] ?? student['id'] ?? '').toString();
         if (sid.isEmpty) continue;
 
         final status = _attendanceState[sid] ?? 'present';
-        final key = '${student['uid']}_${dateStr}_${_courseId ?? 'general'}';
+        final key = '${sid}_${dateStr}_${_courseId ?? 'general'}';
 
         updates['attendance/$key'] = {
           'id': key,
@@ -119,37 +98,31 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
       }
 
       await SupabaseDatabase.instance.ref().update(updates);
-
       if (mounted) {
-        _showMsg('Attendance saved successfully!');
+        UiHelper.showSnackBar(
+          context,
+          'Attendance saved successfully!',
+          isSuccess: true,
+        );
       }
     } catch (e) {
       if (mounted) {
-        _showMsg('Failed to save attendance: $e', isError: true);
+        UiHelper.showSnackBar(
+          context,
+          'Failed to save attendance: $e',
+          isSuccess: false,
+        );
       }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  void _showMsg(String msg, {bool isError = false}) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(msg),
-        backgroundColor: isError ? coral : emerald,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
-
   void _markAll(List<Map<String, dynamic>> students, String status) {
     setState(() {
       for (final s in students) {
         final id = (s['uid'] ?? s['id'] ?? '').toString();
-        if (id.isNotEmpty) {
-          _attendanceState[id] = status;
-        }
+        if (id.isNotEmpty) _attendanceState[id] = status;
       }
     });
   }
@@ -160,7 +133,11 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
       backgroundColor: AppColors.background,
       body: Column(
         children: [
-          _header(context),
+          const AppGradientHeader(
+            title: 'Mark Attendance',
+            subtitle: 'Track and record student presence',
+            gradientColors: AppGradientHeader.teacherGradient,
+          ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(18, 18, 18, 90),
@@ -179,66 +156,12 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
     );
   }
 
-  Widget _header(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-          12, MediaQuery.of(context).padding.top + 8, 18, 24),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [ink, AppColors.teacherDarkEnd],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                color: Colors.white, size: 20),
-          ),
-          const SizedBox(width: 4),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Mark Attendance',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Text(
-                  'Track and record student presence',
-                  style: TextStyle(color: Colors.white70, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _filterCard() {
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      margin: EdgeInsets.zero,
+      borderRadius: 20,
+      borderColor: AppColors.border,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -247,37 +170,23 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: ink,
+              color: AppColors.teacherDark,
             ),
           ),
           const SizedBox(height: 14),
           if (!_loadingCourses && _courses.isNotEmpty) ...[
-            DropdownButtonFormField<String>(
-              initialValue: _courseId,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: 'Course',
-                prefixIcon: const Icon(Icons.menu_book_rounded, size: 20),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-              ),
-              items: _courses.map((c) {
-                return DropdownMenuItem(
-                  value: c['id'],
-                  child: Text(
-                    c['code']!.isEmpty
-                        ? c['name']!
-                        : '${c['name']} (${c['code']})',
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                );
-              }).toList(),
+            TeacherCourseField(
+              loading: _loadingCourses,
+              courses: _courses,
+              selectedCourseId: _courseId,
+              label: 'Course',
               onChanged: (v) {
                 setState(() {
                   _courseId = v;
                   _courseName = _courses.firstWhere(
-                      (c) => c['id'] == v,
-                      orElse: () => {'name': 'Course'})['name'];
+                    (c) => c['id'] == v,
+                    orElse: () => {'name': 'Course'},
+                  )['name'];
                 });
               },
             ),
@@ -290,7 +199,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
             onDepartment: (v) => setState(() => _selectedDepartment = v),
             onSemester: (v) => setState(() => _selectedSemester = v),
             onSection: (v) => setState(() => _selectedSection = v),
-            accent: violet,
+            accent: AppColors.secondary,
           ),
           const SizedBox(height: 14),
           InkWell(
@@ -301,9 +210,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                 firstDate: DateTime(2020),
                 lastDate: DateTime(2030),
               );
-              if (picked != null) {
-                setState(() => _selectedDate = picked);
-              }
+              if (picked != null) setState(() => _selectedDate = picked);
             },
             borderRadius: BorderRadius.circular(14),
             child: Container(
@@ -315,17 +222,25 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.calendar_today_rounded,
-                      size: 20, color: violet),
+                  const Icon(
+                    Icons.calendar_today_rounded,
+                    size: 20,
+                    color: AppColors.secondary,
+                  ),
                   const SizedBox(width: 10),
                   Text(
-                    'Date: ${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
+                    'Date: ${DateFormatter.fullDate(_selectedDate)}',
                     style: const TextStyle(
-                        fontWeight: FontWeight.w600, fontSize: 14),
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
                   ),
                   const Spacer(),
-                  const Icon(Icons.edit_calendar_rounded,
-                      size: 18, color: Colors.grey),
+                  const Icon(
+                    Icons.edit_calendar_rounded,
+                    size: 18,
+                    color: AppColors.textSecondary,
+                  ),
                 ],
               ),
             ),
@@ -340,11 +255,9 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
       stream: SupabaseDatabase.instance.ref('users').onValue,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(
-            child: Padding(
-              padding: EdgeInsets.all(30),
-              child: CircularProgressIndicator(color: violet),
-            ),
+          return const Padding(
+            padding: EdgeInsets.all(30),
+            child: LoadingState(color: AppColors.secondary),
           );
         }
 
@@ -357,73 +270,47 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
               final s = Map<String, dynamic>.from(v);
               s['uid'] = s['uid'] ?? k;
 
-              // Filter by academic if selected
-              bool matches = true;
+              var matches = true;
               if (_selectedDepartment != null &&
-                  _selectedDepartment!.isNotEmpty) {
-                if (s['department']?.toString() != _selectedDepartment) {
-                  matches = false;
-                }
+                  _selectedDepartment!.isNotEmpty &&
+                  s['department']?.toString() != _selectedDepartment) {
+                matches = false;
               }
-              if (_selectedSemester != null) {
-                if (s['semester']?.toString() !=
-                    _selectedSemester.toString()) {
-                  matches = false;
-                }
+              if (_selectedSemester != null &&
+                  s['semester']?.toString() != _selectedSemester.toString()) {
+                matches = false;
               }
-              if (_selectedSection != null && _selectedSection!.isNotEmpty) {
-                if (s['section']?.toString().toUpperCase() !=
-                    _selectedSection!.toUpperCase()) {
-                  matches = false;
-                }
+              if (_selectedSection != null &&
+                  _selectedSection!.isNotEmpty &&
+                  s['section']?.toString().toUpperCase() !=
+                      _selectedSection!.toUpperCase()) {
+                matches = false;
               }
 
-              if (matches) {
-                students.add(s);
-              }
+              if (matches) students.add(s);
             }
           });
         }
 
-        students.sort((a, b) =>
-            (a['name'] ?? '').toString().compareTo((b['name'] ?? '').toString()));
+        students.sort(
+          (a, b) =>
+              (a['name'] ?? '').toString().compareTo((b['name'] ?? '').toString()),
+        );
 
         if (students.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                children: [
-                  Icon(Icons.group_off_rounded,
-                      size: 54, color: Colors.grey.shade400),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'No students found',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: ink,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Try selecting different department or section filters.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
+          return const EmptyState(
+            icon: Icons.group_off_rounded,
+            title: 'No students found',
+            message: 'Try selecting different department or section filters.',
+            accentColor: AppColors.secondary,
           );
         }
 
-        // Stats
-        int presentCount = 0;
-        int absentCount = 0;
-        int lateCount = 0;
-
+        var presentCount = 0;
+        var absentCount = 0;
+        var lateCount = 0;
         for (final s in students) {
-          final sid = s['uid'] ?? '';
+          final sid = (s['uid'] ?? '').toString();
           final status = _attendanceState[sid] ?? 'present';
           if (status == 'present') presentCount++;
           if (status == 'absent') absentCount++;
@@ -440,7 +327,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
-                    color: ink,
+                    color: AppColors.teacherDark,
                   ),
                 ),
                 const Spacer(),
@@ -449,21 +336,20 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                   icon: const Icon(Icons.done_all_rounded, size: 16),
                   label: const Text('All Present'),
                   style: TextButton.styleFrom(
-                    foregroundColor: emerald,
+                    foregroundColor: AppColors.success,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 8),
-            // Quick summary bar
             Row(
               children: [
-                _badge('Present: $presentCount', emerald),
+                _badge('Present: $presentCount', AppColors.success),
                 const SizedBox(width: 8),
-                _badge('Absent: $absentCount', coral),
+                _badge('Absent: $absentCount', AppColors.error),
                 const SizedBox(width: 8),
-                _badge('Late: $lateCount', amber),
+                _badge('Late: $lateCount', AppColors.warning),
               ],
             ),
             const SizedBox(height: 14),
@@ -471,32 +357,28 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: students.length,
-              itemBuilder: (context, i) {
+              itemBuilder: (_, i) {
                 final student = students[i];
-                final sid = student['uid'] ?? '';
+                final sid = (student['uid'] ?? '').toString();
                 final currentStatus = _attendanceState[sid] ?? 'present';
                 final name = (student['name'] ?? 'Student').toString();
-                final dept = (student['department'] ?? '').toString();
-                final sem = student['semester']?.toString() ?? '';
-                final sec = student['section']?.toString() ?? '';
 
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 10),
+                return AppCard(
                   padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
-                  ),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  hasShadow: false,
+                  borderRadius: 16,
+                  borderColor: AppColors.border,
                   child: Row(
                     children: [
                       CircleAvatar(
                         radius: 20,
-                        backgroundColor: violet.withValues(alpha: 0.12),
+                        backgroundColor:
+                            AppColors.secondary.withValues(alpha: 0.12),
                         child: Text(
-                          name.isNotEmpty ? name[0].toUpperCase() : 'S',
+                          FileHelper.firstInitial(name, fallback: 'S'),
                           style: const TextStyle(
-                            color: violet,
+                            color: AppColors.secondary,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -511,18 +393,14 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 14.5,
-                                color: ink,
+                                color: AppColors.teacherDark,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              [
-                                if (dept.isNotEmpty) dept,
-                                if (sem.isNotEmpty) 'Sem $sem',
-                                if (sec.isNotEmpty) 'Sec $sec',
-                              ].join(' • '),
-                              style: TextStyle(
-                                color: Colors.grey.shade600,
+                              Academic.label(student),
+                              style: const TextStyle(
+                                color: AppColors.textSecondary,
                                 fontSize: 12,
                               ),
                             ),
@@ -530,7 +408,6 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      // 3-way toggle button
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -538,7 +415,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                             sid,
                             'present',
                             'P',
-                            emerald,
+                            AppColors.success,
                             currentStatus == 'present',
                           ),
                           const SizedBox(width: 4),
@@ -546,7 +423,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                             sid,
                             'late',
                             'L',
-                            amber,
+                            AppColors.warning,
                             currentStatus == 'late',
                           ),
                           const SizedBox(width: 4),
@@ -554,7 +431,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
                             sid,
                             'absent',
                             'A',
-                            coral,
+                            AppColors.error,
                             currentStatus == 'absent',
                           ),
                         ],
@@ -565,36 +442,12 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
               },
             ),
             const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton.icon(
-                onPressed: _saving ? null : () => _saveAttendance(students),
-                icon: _saving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Icon(Icons.cloud_upload_rounded),
-                label: Text(
-                  _saving ? 'Saving...' : 'Save Attendance Record',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: violet,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-              ),
+            AppButton(
+              label: _saving ? 'Saving...' : 'Save Attendance Record',
+              icon: Icons.cloud_upload_rounded,
+              backgroundColor: AppColors.secondary,
+              isLoading: _saving,
+              onPressed: () => _saveAttendance(students),
             ),
           ],
         );
@@ -628,11 +481,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
     bool isSelected,
   ) {
     return GestureDetector(
-      onTap: () {
-        setState(() {
-          _attendanceState[studentId] = status;
-        });
-      },
+      onTap: () => setState(() => _attendanceState[studentId] = status),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
         width: 34,
@@ -649,7 +498,7 @@ class _TeacherAttendanceScreenState extends State<TeacherAttendanceScreen> {
           child: Text(
             label,
             style: TextStyle(
-              color: isSelected ? Colors.white : color,
+              color: isSelected ? AppColors.surface : color,
               fontWeight: FontWeight.w800,
               fontSize: 13,
             ),

@@ -1,47 +1,26 @@
+import 'package:flutter/material.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
-import 'package:flutter/material.dart';
+import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/core/utils/date_formatter.dart';
+import 'package:study_mate/core/utils/file_helper.dart';
+import 'package:study_mate/core/utils/ui_helper.dart';
+import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/widgets/custom_button.dart';
+import 'package:study_mate/core/widgets/custom_card.dart';
+import 'package:study_mate/core/widgets/empty_state.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
 import 'package:study_mate/features/student/screens/assignments_screen.dart';
 import 'package:study_mate/features/student/screens/attendance_screen.dart';
+import 'package:study_mate/features/student/screens/courses_screen.dart';
 import 'package:study_mate/features/student/screens/marks_screen.dart';
 import 'package:study_mate/features/student/screens/notifications_screen.dart';
 import 'package:study_mate/features/student/screens/quizzes_screen.dart';
 import 'package:study_mate/features/student/screens/timetable_screen.dart';
-import 'package:study_mate/features/student/screens/courses_screen.dart';
-import 'package:study_mate/core/widgets/academic_picker.dart';
-import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/navigation/app_routes.dart';
 
 class StudentDashboardScreen extends StatelessWidget {
   const StudentDashboardScreen({super.key});
-
-  static const Color primary = AppColors.primary;
-  static const Color primaryDark = AppColors.primaryDark;
-  static const Color background = AppColors.background;
-  static const Color textDark = AppColors.textPrimary;
-  static const Color textGrey = AppColors.textSecondary;
-
-  String _firstLetter(String name) {
-    final value = name.trim();
-    return value.isEmpty ? 'S' : value[0].toUpperCase();
-  }
-
-  String _greeting() {
-    final hour = DateTime.now().hour;
-    if (hour < 12) return 'Good morning';
-    if (hour < 17) return 'Good afternoon';
-    return 'Good evening';
-  }
-
-  DateTime? _toDate(dynamic value) {
-    if (value is int) {
-      return DateTime.fromMillisecondsSinceEpoch(value);
-    }
-    if (value is double) {
-      return DateTime.fromMillisecondsSinceEpoch(value.toInt());
-    }
-    return null;
-  }
 
   Stream<List<Map<String, dynamic>>> _list(String node) {
     return SupabaseDatabase.instance.ref(node).onValue.map((event) {
@@ -49,34 +28,12 @@ class StudentDashboardScreen extends StatelessWidget {
       final output = <Map<String, dynamic>>[];
 
       if (value is Map) {
-        value.forEach((key, item) {
-          if (item is Map) {
-            output.add(Map<String, dynamic>.from(item));
-          }
+        value.forEach((_, item) {
+          if (item is Map) output.add(Map<String, dynamic>.from(item));
         });
       }
-
       return output;
     });
-  }
-
-  String _formatDate(DateTime date) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-
-    return '${date.day} ${months[date.month - 1]}';
   }
 
   List<Map<String, dynamic>> _sorted(
@@ -90,51 +47,39 @@ class StudentDashboardScreen extends StatelessWidget {
     final now = DateTime.now();
 
     final filtered = items.where((item) {
-      final date = _toDate(item[field]);
-
+      final date = DateFormatter.parse(item[field]);
       if (from != null && to != null) {
         return date != null && !date.isBefore(from) && date.isBefore(to);
       }
-
-      if (upcomingOnly) {
-        return date == null || !date.isBefore(now);
-      }
-
+      if (upcomingOnly) return date == null || !date.isBefore(now);
       return true;
     }).toList();
 
     filtered.sort((a, b) {
-      final first = _toDate(a[field]);
-      final second = _toDate(b[field]);
-
+      final first = DateFormatter.parse(a[field]);
+      final second = DateFormatter.parse(b[field]);
       if (first == null && second == null) return 0;
       if (first == null) return 1;
       if (second == null) return -1;
-
       return first.compareTo(second);
     });
 
     return filtered.take(limit).toList();
   }
 
-  BoxDecoration _card() {
-    return BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      boxShadow: const [
-        BoxShadow(
-          color: AppColors.cardShadow,
-          blurRadius: 14,
-          offset: Offset(0, 5),
-        ),
-      ],
+  Future<void> _signOut(BuildContext context) async {
+    await SupabaseAuthCompat.instance.signOut();
+    if (!context.mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final user = SupabaseAuthCompat.instance.currentUser;
-
     if (user == null) {
       return const Scaffold(body: Center(child: Text('Please log in again.')));
     }
@@ -143,7 +88,6 @@ class StudentDashboardScreen extends StatelessWidget {
       stream: SupabaseDatabase.instance.ref('users/${user.uid}').onValue,
       builder: (context, snapshot) {
         final raw = snapshot.data?.snapshot.value;
-
         final data = raw is Map
             ? Map<String, dynamic>.from(raw)
             : <String, dynamic>{};
@@ -153,9 +97,9 @@ class StudentDashboardScreen extends StatelessWidget {
         final photoUrl = (data['profileImageUrl'] ?? '').toString();
 
         return Scaffold(
-          backgroundColor: background,
+          backgroundColor: AppColors.background,
           body: RefreshIndicator(
-            color: primary,
+            color: AppColors.primary,
             onRefresh: () async {
               await SupabaseDatabase.instance.ref('users/${user.uid}').get();
             },
@@ -176,17 +120,17 @@ class StudentDashboardScreen extends StatelessWidget {
                           _academicChip(data),
                           const SizedBox(height: 18),
                         ],
-                        _sectionTitle('Study Tools'),
+                        const SectionHeader(title: 'Study Tools'),
                         _studyTools(context, data),
                         const SizedBox(height: 26),
-                        _sectionTitle("Today's Classes"),
-                        _todayClasses(user.uid, data),
+                        const SectionHeader(title: "Today's Classes"),
+                        _todayClasses(data),
                         const SizedBox(height: 26),
-                        _sectionTitle('Upcoming Assignments'),
-                        _assignments(user.uid, data),
+                        const SectionHeader(title: 'Upcoming Assignments'),
+                        _assignments(),
                         const SizedBox(height: 26),
-                        _sectionTitle('Quizzes'),
-                        _quizzes(user.uid, data),
+                        const SectionHeader(title: 'Quizzes'),
+                        _quizzes(),
                         const SizedBox(height: 26),
                         _accountCard(context, name, email, photoUrl),
                       ],
@@ -218,7 +162,7 @@ class StudentDashboardScreen extends StatelessWidget {
       ),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [primary, primaryDark],
+          colors: [AppColors.primary, AppColors.primaryDark],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -230,24 +174,24 @@ class StudentDashboardScreen extends StatelessWidget {
           Row(
             children: [
               GestureDetector(
-                onTap: () => Navigator.pushNamed(context, '/studentProfile'),
+                onTap: () =>
+                    Navigator.pushNamed(context, AppRoutes.studentProfile),
                 child: Container(
                   padding: const EdgeInsets.all(2.5),
                   decoration: const BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     shape: BoxShape.circle,
                   ),
                   child: CircleAvatar(
                     radius: 24,
                     backgroundColor: AppColors.primaryLight,
-                    backgroundImage: photoUrl.isNotEmpty
-                        ? NetworkImage(photoUrl)
-                        : null,
+                    backgroundImage:
+                        photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
                     child: photoUrl.isEmpty
                         ? Text(
-                            _firstLetter(name),
+                            FileHelper.firstInitial(name, fallback: 'S'),
                             style: const TextStyle(
-                              color: primary,
+                              color: AppColors.primary,
                               fontWeight: FontWeight.bold,
                               fontSize: 18,
                             ),
@@ -262,7 +206,7 @@ class StudentDashboardScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _greeting(),
+                      DateFormatter.greeting(),
                       style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 12,
@@ -274,7 +218,7 @@ class StudentDashboardScreen extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
-                        color: Colors.white,
+                        color: AppColors.surface,
                         fontSize: 19,
                         fontWeight: FontWeight.bold,
                       ),
@@ -287,10 +231,16 @@ class StudentDashboardScreen extends StatelessWidget {
                 shape: const CircleBorder(),
                 child: IconButton(
                   tooltip: 'Notifications',
-                  onPressed: () => _showNotifications(context, profileData),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          NotificationsScreen(profile: profileData),
+                    ),
+                  ),
                   icon: const Icon(
                     Icons.notifications_none_rounded,
-                    color: Colors.white,
+                    color: AppColors.surface,
                   ),
                 ),
               ),
@@ -300,18 +250,8 @@ class StudentDashboardScreen extends StatelessWidget {
                 shape: const CircleBorder(),
                 child: IconButton(
                   tooltip: 'Log out',
-                  onPressed: () async {
-                    await SupabaseAuthCompat.instance.signOut();
-
-                    if (!context.mounted) return;
-
-                    Navigator.pushAndRemoveUntil(
-                      context,
-                      MaterialPageRoute(builder: (_) => LoginScreen()),
-                      (route) => false,
-                    );
-                  },
-                  icon: const Icon(Icons.logout, color: Colors.white),
+                  onPressed: () => _signOut(context),
+                  icon: const Icon(Icons.logout, color: AppColors.surface),
                 ),
               ),
             ],
@@ -320,109 +260,51 @@ class StudentDashboardScreen extends StatelessWidget {
           const Text(
             'Stay organized and\nkeep learning 🚀',
             style: TextStyle(
-              color: Colors.white,
+              color: AppColors.surface,
               fontSize: 22,
               height: 1.3,
               fontWeight: FontWeight.bold,
             ),
           ),
           const SizedBox(height: 20),
-          _stats(uid),
+          Row(
+            children: [
+              Expanded(
+                child: _countTile(
+                  'courses',
+                  Icons.menu_book_rounded,
+                  'Courses',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _countTile(
+                  'assignments',
+                  Icons.assignment_rounded,
+                  'Assignments',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _countTile('quizzes', Icons.quiz_rounded, 'Quizzes'),
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _stats(String uid) {
-    return Row(
-      children: [
-        Expanded(
-          child: StreamBuilder<DatabaseEvent>(
-            stream: SupabaseDatabase.instance.ref('courses').onValue,
-            builder: (context, snapshot) {
-              final value = snapshot.data?.snapshot.value;
-              final count = value is Map ? value.length : 0;
-
-              return _statCard(Icons.menu_book_rounded, '$count', 'Courses');
-            },
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _rtdbStat(
-            'assignments',
-            Icons.assignment_rounded,
-            'Assignments',
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(child: _rtdbStat('quizzes', Icons.quiz_rounded, 'Quizzes')),
-      ],
-    );
-  }
-
-  Widget _rtdbStat(String node, IconData icon, String label) {
+  Widget _countTile(String node, IconData icon, String label) {
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: _list(node),
-      builder: (context, snapshot) {
-        return _statCard(icon, '${snapshot.data?.length ?? 0}', label);
+      builder: (_, snapshot) {
+        return StatTile(
+          icon: icon,
+          value: '${snapshot.data?.length ?? 0}',
+          label: label,
+        );
       },
-    );
-  }
-
-  Widget _statCard(IconData icon, String number, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white24),
-      ),
-      child: Column(
-        children: [
-          Icon(icon, color: Colors.white, size: 22),
-          const SizedBox(height: 6),
-          Text(
-            number,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white70, fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _sectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          Container(
-            width: 4,
-            height: 18,
-            decoration: BoxDecoration(
-              color: primary,
-              borderRadius: BorderRadius.circular(4),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: textDark,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -433,83 +315,67 @@ class StudentDashboardScreen extends StatelessWidget {
         'Courses',
         AppColors.primary,
         AppColors.primaryLight,
-        () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const CoursesScreen()),
-          );
-        },
+        () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const CoursesScreen()),
+        ),
       ),
       _Tool(
         Icons.assignment_rounded,
         'Assignments',
         AppColors.warning,
         AppColors.warningLight,
-        () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AssignmentsScreen()),
-          );
-        },
+        () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AssignmentsScreen()),
+        ),
       ),
       _Tool(
         Icons.quiz_rounded,
         'Quizzes',
         AppColors.purple,
         AppColors.purpleLight,
-        () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const QuizzesScreen()),
-          );
-        },
+        () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const QuizzesScreen()),
+        ),
       ),
       _Tool(
         Icons.fact_check_rounded,
         'Attendance',
         AppColors.success,
         AppColors.successLight,
-        () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const AttendanceScreen()),
-          );
-        },
+        () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AttendanceScreen()),
+        ),
       ),
       _Tool(
         Icons.bar_chart_rounded,
         'Marks',
         AppColors.error,
         AppColors.errorLight,
-        () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const MarksScreen()),
-          );
-        },
+        () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const MarksScreen()),
+        ),
       ),
       _Tool(
         Icons.calendar_month_rounded,
         'Timetable',
         AppColors.sky,
         AppColors.skyLight,
-        () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => TimetableScreen(profile: profile),
-            ),
-          );
-        },
+        () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => TimetableScreen(profile: profile)),
+        ),
       ),
       _Tool(
         Icons.sticky_note_2_rounded,
         'Notes',
         AppColors.pink,
         AppColors.pinkLight,
-        () {
-          Navigator.pushNamed(context, '/studentNotes');
-        },
+        () => Navigator.pushNamed(context, AppRoutes.studentNotes),
       ),
     ];
 
@@ -530,14 +396,13 @@ class StudentDashboardScreen extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Column(
         children: [
-          Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(
-              color: tool.bg,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Icon(tool.icon, color: tool.color, size: 28),
+          IconBadge(
+            icon: tool.icon,
+            color: tool.color,
+            backgroundColor: tool.bg,
+            size: 58,
+            iconSize: 28,
+            radius: 18,
           ),
           const SizedBox(height: 7),
           Text(
@@ -548,7 +413,7 @@ class StudentDashboardScreen extends StatelessWidget {
             style: const TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w600,
-              color: textDark,
+              color: AppColors.textPrimary,
             ),
           ),
         ],
@@ -556,7 +421,7 @@ class StudentDashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _todayClasses(String uid, Map<String, dynamic> profile) {
+  Widget _todayClasses(Map<String, dynamic> profile) {
     final now = DateTime.now();
     final start = DateTime(now.year, now.month, now.day);
     final end = DateTime(now.year, now.month, now.day + 1);
@@ -565,13 +430,13 @@ class StudentDashboardScreen extends StatelessWidget {
       stream: _list('classes'),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return _emptyCard(
-            Icons.error_outline_rounded,
-            "Could not load today's classes.",
+          return const EmptyState(
+            compact: true,
+            icon: Icons.error_outline_rounded,
+            title: "Could not load today's classes.",
           );
         }
-
-        if (!snapshot.hasData) return _loadingCard();
+        if (!snapshot.hasData) return const LoadingState(asCard: true);
 
         final items = _sorted(
           snapshot.data!
@@ -584,9 +449,10 @@ class StudentDashboardScreen extends StatelessWidget {
         );
 
         if (items.isEmpty) {
-          return _emptyCard(
-            Icons.free_breakfast_rounded,
-            'No classes scheduled today.',
+          return const EmptyState(
+            compact: true,
+            icon: Icons.free_breakfast_rounded,
+            title: 'No classes scheduled today.',
           );
         }
 
@@ -595,20 +461,19 @@ class StudentDashboardScreen extends StatelessWidget {
             final subject = (item['subject'] ?? 'Class').toString();
             final teacher = (item['teacher'] ?? '').toString();
             final room = (item['room'] ?? '').toString();
-            final startTime = _toDate(item['startAt']);
-            final endTime = _toDate(item['endAt']);
+            final startTime = DateFormatter.parse(item['startAt']);
+            final endTime = DateFormatter.parse(item['endAt']);
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
+            return AppCard(
               padding: const EdgeInsets.all(14),
-              decoration: _card(),
+              margin: const EdgeInsets.only(bottom: 10),
               child: Row(
                 children: [
                   Container(
                     width: 4,
                     height: 46,
                     decoration: BoxDecoration(
-                      color: primary,
+                      color: AppColors.primary,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -631,7 +496,7 @@ class StudentDashboardScreen extends StatelessWidget {
                             if (room.isNotEmpty) 'Room $room',
                           ].join('  •  '),
                           style: const TextStyle(
-                            color: textGrey,
+                            color: AppColors.textSecondary,
                             fontSize: 11.5,
                           ),
                         ),
@@ -652,10 +517,10 @@ class StudentDashboardScreen extends StatelessWidget {
                         endTime == null
                             ? TimeOfDay.fromDateTime(startTime).format(context)
                             : '${TimeOfDay.fromDateTime(startTime).format(context)}\n'
-                                  '${TimeOfDay.fromDateTime(endTime).format(context)}',
+                                '${TimeOfDay.fromDateTime(endTime).format(context)}',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: primary,
+                          color: AppColors.primary,
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                         ),
@@ -670,30 +535,32 @@ class StudentDashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _assignments(String uid, Map<String, dynamic> profile) {
+  Widget _assignments() {
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: _list('assignments'),
-      builder: (context, snapshot) {
+      builder: (_, snapshot) {
         if (snapshot.hasError) {
-          return _emptyCard(
-            Icons.error_outline_rounded,
-            'Could not load assignments.',
+          return const EmptyState(
+            compact: true,
+            icon: Icons.error_outline_rounded,
+            title: 'Could not load assignments.',
           );
         }
-
-        if (!snapshot.hasData) return _loadingCard();
+        if (!snapshot.hasData) return const LoadingState(asCard: true);
 
         final items = _sorted(snapshot.data!, 'dueDate', upcomingOnly: true);
-
         if (items.isEmpty) {
-          return _emptyCard(Icons.task_alt_rounded, 'No upcoming assignments.');
+          return const EmptyState(
+            compact: true,
+            icon: Icons.task_alt_rounded,
+            title: 'No upcoming assignments.',
+          );
         }
 
         return Column(
           children: items.map((item) {
-            final dueDate = _toDate(item['dueDate']);
-
-            return _listTile(
+            final dueDate = DateFormatter.parse(item['dueDate']);
+            return _summaryTile(
               icon: Icons.assignment_rounded,
               color: AppColors.warning,
               bg: AppColors.warningLight,
@@ -706,10 +573,13 @@ class StudentDashboardScreen extends StatelessWidget {
                       children: [
                         const Text(
                           'Due',
-                          style: TextStyle(color: textGrey, fontSize: 10),
+                          style: TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 10,
+                          ),
                         ),
                         Text(
-                          _formatDate(dueDate),
+                          DateFormatter.shortDate(dueDate),
                           style: const TextStyle(
                             color: AppColors.warningDark,
                             fontSize: 12,
@@ -725,25 +595,25 @@ class StudentDashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _quizzes(String uid, Map<String, dynamic> profile) {
+  Widget _quizzes() {
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: _list('quizzes'),
-      builder: (context, snapshot) {
+      builder: (_, snapshot) {
         if (snapshot.hasError) {
-          return _emptyCard(
-            Icons.error_outline_rounded,
-            'Could not load quizzes.',
+          return const EmptyState(
+            compact: true,
+            icon: Icons.error_outline_rounded,
+            title: 'Could not load quizzes.',
           );
         }
-
-        if (!snapshot.hasData) return _loadingCard();
+        if (!snapshot.hasData) return const LoadingState(asCard: true);
 
         final items = _sorted(snapshot.data!, 'date', upcomingOnly: true);
-
         if (items.isEmpty) {
-          return _emptyCard(
-            Icons.lightbulb_outline_rounded,
-            'No upcoming quizzes.',
+          return const EmptyState(
+            compact: true,
+            icon: Icons.lightbulb_outline_rounded,
+            title: 'No upcoming quizzes.',
           );
         }
 
@@ -751,8 +621,7 @@ class StudentDashboardScreen extends StatelessWidget {
           children: items.map((item) {
             final questionCount = item['questionCount'];
             final duration = item['durationMinutes'];
-
-            return _listTile(
+            return _summaryTile(
               icon: Icons.quiz_rounded,
               color: AppColors.purple,
               bg: AppColors.purpleLight,
@@ -764,7 +633,10 @@ class StudentDashboardScreen extends StatelessWidget {
                   if (questionCount != null)
                     Text(
                       '$questionCount Questions',
-                      style: const TextStyle(color: textGrey, fontSize: 10.5),
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 10.5,
+                      ),
                     ),
                   if (duration != null)
                     Text(
@@ -784,7 +656,7 @@ class StudentDashboardScreen extends StatelessWidget {
     );
   }
 
-  Widget _listTile({
+  Widget _summaryTile({
     required IconData icon,
     required Color color,
     required Color bg,
@@ -792,20 +664,17 @@ class StudentDashboardScreen extends StatelessWidget {
     required String subtitle,
     Widget? trailing,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+    return AppCard(
       padding: const EdgeInsets.all(14),
-      decoration: _card(),
+      margin: const EdgeInsets.only(bottom: 10),
       child: Row(
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(icon, color: color, size: 23),
+          IconBadge(
+            icon: icon,
+            color: color,
+            backgroundColor: bg,
+            size: 46,
+            iconSize: 23,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -828,7 +697,10 @@ class StudentDashboardScreen extends StatelessWidget {
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: textGrey, fontSize: 11.5),
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 11.5,
+                      ),
                     ),
                   ),
               ],
@@ -850,13 +722,13 @@ class StudentDashboardScreen extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(Icons.school_rounded, color: primary, size: 19),
+          const Icon(Icons.school_rounded, color: AppColors.primary, size: 19),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               Academic.label(data),
               style: const TextStyle(
-                color: primary,
+                color: AppColors.primary,
                 fontWeight: FontWeight.w600,
                 fontSize: 12.5,
               ),
@@ -911,7 +783,7 @@ class StudentDashboardScreen extends StatelessWidget {
             onPressed: () => _openAcademicSheet(context, uid),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.warningDark,
-              foregroundColor: Colors.white,
+              foregroundColor: AppColors.surface,
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
@@ -958,7 +830,10 @@ class StudentDashboardScreen extends StatelessWidget {
                 const SizedBox(height: 4),
                 const Text(
                   'Pick the department, semester and section you study in.',
-                  style: TextStyle(color: textGrey, fontSize: 12.5),
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12.5,
+                  ),
                 ),
                 const SizedBox(height: 18),
                 AcademicPicker(
@@ -970,65 +845,37 @@ class StudentDashboardScreen extends StatelessWidget {
                   onSection: (value) => setSheet(() => section = value),
                 ),
                 const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
+                AppButton(
+                  label: 'Save',
                   height: 50,
-                  child: ElevatedButton(
-                    onPressed:
-                        department == null ||
-                            semester == null ||
-                            section == null ||
-                            saving
-                        ? null
-                        : () async {
-                            setSheet(() => saving = true);
-
-                            try {
-                              await SupabaseDatabase.instance
-                                  .ref('users/$uid')
-                                  .update({
-                                    'department': department,
-                                    'semester': semester,
-                                    'section': section,
-                                  });
-
-                              if (sheetContext.mounted) {
-                                Navigator.pop(sheetContext);
+                  borderRadius: 14,
+                  isLoading: saving,
+                  onPressed:
+                      department == null || semester == null || section == null
+                          ? null
+                          : () async {
+                              setSheet(() => saving = true);
+                              try {
+                                await SupabaseDatabase.instance
+                                    .ref('users/$uid')
+                                    .update({
+                                  'department': department,
+                                  'semester': semester,
+                                  'section': section,
+                                });
+                                if (sheetContext.mounted) {
+                                  Navigator.pop(sheetContext);
+                                }
+                              } catch (error) {
+                                setSheet(() => saving = false);
+                                if (ctx.mounted) {
+                                  UiHelper.showSnackBar(
+                                    ctx,
+                                    'Could not save: $error',
+                                  );
+                                }
                               }
-                            } catch (error) {
-                              setSheet(() => saving = false);
-
-                              if (ctx.mounted) {
-                                ScaffoldMessenger.of(ctx).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Could not save: $error'),
-                                  ),
-                                );
-                              }
-                            }
-                          },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: saving
-                        ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Save',
-                            style: TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                  ),
+                            },
                 ),
               ],
             ),
@@ -1044,22 +891,21 @@ class StudentDashboardScreen extends StatelessWidget {
     String email,
     String photoUrl,
   ) {
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(14),
-      decoration: _card(),
+      margin: EdgeInsets.zero,
       child: Row(
         children: [
           CircleAvatar(
             radius: 23,
             backgroundColor: AppColors.primaryLight,
-            backgroundImage: photoUrl.isNotEmpty
-                ? NetworkImage(photoUrl)
-                : null,
+            backgroundImage:
+                photoUrl.isNotEmpty ? NetworkImage(photoUrl) : null,
             child: photoUrl.isEmpty
                 ? Text(
-                    _firstLetter(name),
+                    FileHelper.firstInitial(name, fallback: 'S'),
                     style: const TextStyle(
-                      color: primary,
+                      color: AppColors.primary,
                       fontWeight: FontWeight.bold,
                     ),
                   )
@@ -1081,7 +927,10 @@ class StudentDashboardScreen extends StatelessWidget {
                   email,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: textGrey, fontSize: 12),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),
@@ -1091,60 +940,9 @@ class StudentDashboardScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
             child: IconButton(
               tooltip: 'Log out',
-              onPressed: () async {
-                await SupabaseAuthCompat.instance.signOut();
-
-                if (!context.mounted) return;
-
-                Navigator.pushAndRemoveUntil(
-                  context,
-                  MaterialPageRoute(builder: (_) => LoginScreen()),
-                  (route) => false,
-                );
-              },
-              icon: const Icon(Icons.logout_rounded, color: Colors.redAccent),
+              onPressed: () => _signOut(context),
+              icon: const Icon(Icons.logout_rounded, color: AppColors.error),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showNotifications(BuildContext context, Map<String, dynamic> profile) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => NotificationsScreen(profile: profile)),
-    );
-  }
-
-  Widget _loadingCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: _card(),
-      child: const Center(
-        child: SizedBox(
-          width: 24,
-          height: 24,
-          child: CircularProgressIndicator(strokeWidth: 2.5, color: primary),
-        ),
-      ),
-    );
-  }
-
-  Widget _emptyCard(IconData icon, String text) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-      decoration: _card(),
-      child: Column(
-        children: [
-          Icon(icon, color: AppColors.mutedIcon, size: 34),
-          const SizedBox(height: 8),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: textGrey, fontSize: 13),
           ),
         ],
       ),

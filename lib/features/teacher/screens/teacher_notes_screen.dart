@@ -1,49 +1,28 @@
+import 'package:flutter/material.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
-import 'package:flutter/material.dart';
-import 'package:study_mate/features/teacher/screens/add_note_screen.dart';
-import 'package:study_mate/core/widgets/academic_picker.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/core/utils/date_formatter.dart';
+import 'package:study_mate/core/utils/ui_helper.dart';
+import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/widgets/custom_app_bar.dart';
+import 'package:study_mate/core/widgets/custom_card.dart';
+import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/features/teacher/screens/add_note_screen.dart';
 
-/// Teacher side of Notes: lists the notes this teacher posted, with delete.
 class TeacherNotesScreen extends StatelessWidget {
   const TeacherNotesScreen({super.key});
 
-  static const Color ink = AppColors.teacherDark;
-  static const Color paper = AppColors.teacherBackground;
-  static const Color violet = AppColors.secondary;
-  static const Color textGrey = AppColors.textSecondary;
-
-  String _date(dynamic ms) {
-    if (ms is! int) return '';
-    final d = DateTime.fromMillisecondsSinceEpoch(ms);
-    const m = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-    return '${d.day} ${m[d.month - 1]} ${d.year}';
-  }
-
   Future<void> _delete(BuildContext context, Map<String, dynamic> n) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Delete notes?'),
-        content: Text(
-            '"${n['title'] ?? 'Untitled'}" will be removed for all students.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
+    final ok = await UiHelper.confirmDialog(
+      context,
+      title: 'Delete notes?',
+      message:
+          '"${n['title'] ?? 'Untitled'}" will be removed for all students.',
+      confirmLabel: 'Delete',
+      isDestructive: true,
     );
-    if (ok != true) return;
+    if (!ok) return;
 
     final id = n['noteId'].toString();
     try {
@@ -52,10 +31,7 @@ class TeacherNotesScreen extends StatelessWidget {
         'noteFiles/$id': null,
       });
     } catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Could not delete: $e')));
-      }
+      if (context.mounted) UiHelper.showSnackBar(context, 'Could not delete: $e');
     }
   }
 
@@ -64,86 +40,77 @@ class TeacherNotesScreen extends StatelessWidget {
     final uid = SupabaseAuthCompat.instance.currentUser?.uid;
 
     return Scaffold(
-      backgroundColor: paper,
+      backgroundColor: AppColors.teacherBackground,
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.push(context,
-            MaterialPageRoute(builder: (_) => const AddNoteScreen())),
-        backgroundColor: violet,
-        foregroundColor: Colors.white,
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const AddNoteScreen()),
+        ),
+        backgroundColor: AppColors.secondary,
+        foregroundColor: AppColors.surface,
         icon: const Icon(Icons.add_rounded),
         label: const Text('New Notes'),
       ),
       body: Column(
         children: [
-          _header(context),
+          const AppGradientHeader(
+            title: 'Notes',
+            gradientColors: AppGradientHeader.teacherGradient,
+          ),
           Expanded(
             child: uid == null
                 ? const Center(child: Text('Please log in again.'))
                 : StreamBuilder<DatabaseEvent>(
-              stream: SupabaseDatabase.instance.ref('notes').onValue,
-              builder: (context, snap) {
-                if (snap.hasError) {
-                  return Center(
-                      child: Text('Unable to load notes\n${snap.error}',
-                          textAlign: TextAlign.center));
-                }
-                if (!snap.hasData) {
-                  return const Center(
-                      child: CircularProgressIndicator(color: violet));
-                }
+                    stream: SupabaseDatabase.instance.ref('notes').onValue,
+                    builder: (context, snap) {
+                      if (snap.hasError) {
+                        return EmptyState(
+                          icon: Icons.error_outline_rounded,
+                          title: 'Unable to load notes',
+                          message: '${snap.error}',
+                          accentColor: AppColors.secondary,
+                        );
+                      }
+                      if (!snap.hasData) {
+                        return const LoadingState(color: AppColors.secondary);
+                      }
 
-                final raw = snap.data!.snapshot.value;
-                final notes = <Map<String, dynamic>>[];
-                if (raw is Map) {
-                  raw.forEach((key, value) {
-                    if (value is Map &&
-                        value['teacherId']?.toString() == uid) {
-                      final n = Map<String, dynamic>.from(value);
-                      n['noteId'] = n['noteId'] ?? key;
-                      notes.add(n);
-                    }
-                  });
-                }
-                notes.sort((a, b) {
-                  final x = a['createdAt'];
-                  final y = b['createdAt'];
-                  if (x is! int || y is! int) return 0;
-                  return y.compareTo(x);
-                });
+                      final raw = snap.data!.snapshot.value;
+                      final notes = <Map<String, dynamic>>[];
+                      if (raw is Map) {
+                        raw.forEach((key, value) {
+                          if (value is Map &&
+                              value['teacherId']?.toString() == uid) {
+                            final n = Map<String, dynamic>.from(value);
+                            n['noteId'] = n['noteId'] ?? key;
+                            notes.add(n);
+                          }
+                        });
+                      }
+                      notes.sort((a, b) {
+                        final x = DateFormatter.parse(a['createdAt']);
+                        final y = DateFormatter.parse(b['createdAt']);
+                        if (x == null || y == null) return 0;
+                        return y.compareTo(x);
+                      });
 
-                if (notes.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(30),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.sticky_note_2_rounded,
-                              size: 60, color: violet.withValues(alpha: .4)),
-                          const SizedBox(height: 14),
-                          const Text('No notes posted yet',
-                              style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: ink)),
-                          const SizedBox(height: 6),
-                          const Text(
+                      if (notes.isEmpty) {
+                        return const EmptyState(
+                          icon: Icons.sticky_note_2_rounded,
+                          title: 'No notes posted yet',
+                          message:
                               'Tap "New Notes" to share learning material with a section.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: textGrey)),
-                        ],
-                      ),
-                    ),
-                  );
-                }
+                          accentColor: AppColors.secondary,
+                        );
+                      }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 90),
-                  itemCount: notes.length,
-                  itemBuilder: (_, i) => _card(context, notes[i]),
-                );
-              },
-            ),
+                      return ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 90),
+                        itemCount: notes.length,
+                        itemBuilder: (_, i) => _card(context, notes[i]),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -153,108 +120,83 @@ class TeacherNotesScreen extends StatelessWidget {
   Widget _card(BuildContext context, Map<String, dynamic> n) {
     final hasFile = n['hasFile'] == true;
     final content = (n['content'] ?? '').toString();
+    final createdAt = DateFormatter.parse(n['createdAt']);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+    return AppCard(
       padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: violet.withValues(alpha: .15)),
-      ),
+      hasShadow: false,
+      borderColor: AppColors.secondary.withValues(alpha: .15),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: violet.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(
-                hasFile
-                    ? Icons.picture_as_pdf_rounded
-                    : Icons.sticky_note_2_rounded,
-                color: violet),
+          IconBadge(
+            icon: hasFile
+                ? Icons.picture_as_pdf_rounded
+                : Icons.sticky_note_2_rounded,
+            color: AppColors.secondary,
+            size: 46,
           ),
           const SizedBox(width: 13),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text((n['title'] ?? 'Untitled').toString(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14.5,
-                        color: ink)),
+                Text(
+                  (n['title'] ?? 'Untitled').toString(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14.5,
+                    color: AppColors.teacherDark,
+                  ),
+                ),
                 const SizedBox(height: 3),
-                Text((n['courseName'] ?? '').toString(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: violet,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600)),
+                Text(
+                  (n['courseName'] ?? '').toString(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.secondary,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 if (content.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 5),
-                    child: Text(content,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: textGrey, fontSize: 12, height: 1.4)),
+                    child: Text(
+                      content,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
+                    ),
                   ),
                 const SizedBox(height: 8),
                 Text(
                   [
                     Academic.label(n),
-                    _date(n['createdAt']),
+                    if (createdAt != null) DateFormatter.fullDate(createdAt),
                     if (hasFile) 'PDF',
                   ].where((e) => e.isNotEmpty).join('  •  '),
-                  style: const TextStyle(color: textGrey, fontSize: 11.5),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11.5,
+                  ),
                 ),
               ],
             ),
           ),
           IconButton(
             onPressed: () => _delete(context, n),
-            icon: const Icon(Icons.delete_outline_rounded,
-                color: Colors.redAccent),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _header(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-          12, MediaQuery.of(context).padding.top + 8, 18, 26),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [ink, AppColors.teacherDarkEnd],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                color: Colors.white, size: 20),
-          ),
-          const Expanded(
-            child: Text('Notes',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700)),
+            icon: const Icon(
+              Icons.delete_outline_rounded,
+              color: AppColors.error,
+            ),
           ),
         ],
       ),

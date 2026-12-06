@@ -1,8 +1,15 @@
-import 'package:study_mate/services/notification_service.dart';
+import 'package:flutter/material.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
-import 'package:flutter/material.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/core/utils/date_formatter.dart';
+import 'package:study_mate/core/utils/ui_helper.dart';
+import 'package:study_mate/core/widgets/custom_app_bar.dart';
+import 'package:study_mate/core/widgets/custom_button.dart';
+import 'package:study_mate/core/widgets/custom_card.dart';
+import 'package:study_mate/core/widgets/custom_text_field.dart';
+import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
+import 'package:study_mate/services/notification_service.dart';
 
 class _Draft {
   final q = TextEditingController();
@@ -25,12 +32,6 @@ class AddQuizScreen extends StatefulWidget {
 }
 
 class _AddQuizScreenState extends State<AddQuizScreen> {
-  static const Color ink = AppColors.teacherDark;
-  static const Color paper = AppColors.teacherBackground;
-  static const Color violet = AppColors.secondary;
-  static const Color textGrey = AppColors.textSecondary;
-  static const Color line = AppColors.borderLight;
-
   final _titleCtrl = TextEditingController();
   final _durationCtrl = TextEditingController(text: '10');
   final List<_Draft> _drafts = [_Draft()];
@@ -58,27 +59,8 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
   }
 
   Future<void> _loadCourses() async {
-    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
     try {
-      final snap = await SupabaseDatabase.instance.ref('courses').get();
-      final v = snap.value;
-      final list = <Map<String, String>>[];
-
-      if (v is Map) {
-        v.forEach((key, value) {
-          if (value is Map) {
-            final c = Map<String, dynamic>.from(value);
-            final owner = c['teacherId']?.toString();
-            if (owner != null && owner.isNotEmpty && owner != uid) return;
-            list.add({
-              'id': (c['courseId'] ?? key).toString(),
-              'name': (c['courseName'] ?? 'Unnamed Course').toString(),
-              'code': (c['courseCode'] ?? '').toString(),
-            });
-          }
-        });
-      }
-
+      final list = await loadTeacherCourses();
       if (!mounted) return;
       setState(() {
         _courses = list;
@@ -87,7 +69,7 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingCourses = false);
-      _snack('Could not load courses: $e');
+      UiHelper.showSnackBar(context, 'Could not load courses: $e');
     }
   }
 
@@ -116,23 +98,37 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
     final title = _titleCtrl.text.trim();
     final minutes = int.tryParse(_durationCtrl.text.trim());
 
-    if (_courseId == null) return _snack('Please select a course.');
-    if (title.isEmpty) return _snack('Please enter a quiz title.');
-    if (_date == null) return _snack('Please choose the quiz date.');
+    if (_courseId == null) {
+      return UiHelper.showSnackBar(context, 'Please select a course.');
+    }
+    if (title.isEmpty) {
+      return UiHelper.showSnackBar(context, 'Please enter a quiz title.');
+    }
+    if (_date == null) {
+      return UiHelper.showSnackBar(context, 'Please choose the quiz date.');
+    }
     if (minutes == null || minutes <= 0) {
-      return _snack('Please enter a valid duration in minutes.');
+      return UiHelper.showSnackBar(
+        context,
+        'Please enter a valid duration in minutes.',
+      );
     }
 
     for (var i = 0; i < _drafts.length; i++) {
       final d = _drafts[i];
       if (d.q.text.trim().isEmpty ||
           d.opts.any((c) => c.text.trim().isEmpty)) {
-        return _snack('Question ${i + 1}: fill in the question and all 4 options.');
+        return UiHelper.showSnackBar(
+          context,
+          'Question ${i + 1}: fill in the question and all 4 options.',
+        );
       }
     }
 
     final user = SupabaseAuthCompat.instance.currentUser;
-    if (user == null) return _snack('Please log in again.');
+    if (user == null) {
+      return UiHelper.showSnackBar(context, 'Please log in again.');
+    }
 
     setState(() => _saving = true);
 
@@ -152,14 +148,13 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
         'createdAt': ServerValue.timestamp,
         'questions': _drafts
             .map((d) => {
-          'question': d.q.text.trim(),
-          'options': d.opts.map((c) => c.text.trim()).toList(),
-          'correctIndex': d.correct,
-        })
+                  'question': d.q.text.trim(),
+                  'options': d.opts.map((c) => c.text.trim()).toList(),
+                  'correctIndex': d.correct,
+                })
             .toList(),
       });
 
-      // Send notification to students
       NotificationService.broadcastToAudience(
         department: '',
         semester: '',
@@ -170,54 +165,58 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
       );
 
       if (!mounted) return;
-      _snack('Quiz created.');
+      UiHelper.showSnackBar(context, 'Quiz created.', isSuccess: true);
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _snack('Could not save: $e');
+      UiHelper.showSnackBar(context, 'Could not save: $e');
     }
-  }
-
-  void _snack(String msg) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  String _formatDate(DateTime d) {
-    const m = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-    return '${d.day} ${m[d.month - 1]} ${d.year}, '
-        '${TimeOfDay.fromDateTime(d).format(context)}';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: paper,
+      backgroundColor: AppColors.teacherBackground,
       body: Column(
         children: [
-          _header(context),
+          const AppGradientHeader(
+            title: 'New Quiz',
+            gradientColors: AppGradientHeader.teacherGradient,
+          ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(18, 22, 18, 30),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _label('Course'),
-                  _courseField(),
+                  const FormFieldLabel(text: 'Course'),
+                  TeacherCourseField(
+                    loading: _loadingCourses,
+                    courses: _courses,
+                    selectedCourseId: _courseId,
+                    onChanged: (v) => setState(() => _courseId = v),
+                  ),
                   const SizedBox(height: 18),
-                  _label('Quiz title'),
-                  _input(_titleCtrl, 'e.g. Quiz 1: Arrays'),
+                  const FormFieldLabel(text: 'Quiz title'),
+                  AppTextField(
+                    controller: _titleCtrl,
+                    hint: 'e.g. Quiz 1: Arrays',
+                    focusColor: AppColors.secondary,
+                    isDense: true,
+                  ),
                   const SizedBox(height: 18),
-                  _label('Date & time'),
+                  const FormFieldLabel(text: 'Date & time'),
                   _dateField(),
                   const SizedBox(height: 18),
-                  _label('Duration (minutes)'),
-                  _input(_durationCtrl, '10', number: true),
+                  const FormFieldLabel(text: 'Duration (minutes)'),
+                  AppTextField(
+                    controller: _durationCtrl,
+                    hint: '10',
+                    keyboardType: TextInputType.number,
+                    focusColor: AppColors.secondary,
+                    isDense: true,
+                  ),
                   const SizedBox(height: 26),
                   Row(
                     children: [
@@ -227,13 +226,17 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
-                            color: ink,
+                            color: AppColors.teacherDark,
                           ),
                         ),
                       ),
-                      Text('${_drafts.length} added',
-                          style:
-                          const TextStyle(color: textGrey, fontSize: 12)),
+                      Text(
+                        '${_drafts.length} added',
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 12,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),
@@ -246,8 +249,8 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
                       icon: const Icon(Icons.add_rounded),
                       label: const Text('Add question'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: violet,
-                        side: const BorderSide(color: violet),
+                        foregroundColor: AppColors.secondary,
+                        side: const BorderSide(color: AppColors.secondary),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
                         ),
@@ -255,36 +258,11 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
                     ),
                   ),
                   const SizedBox(height: 26),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed: _saving ? null : _save,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: violet,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                      ),
-                      child: _saving
-                          ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Colors.white,
-                        ),
-                      )
-                          : const Text(
-                        'Create Quiz',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ),
+                  AppButton(
+                    label: 'Create Quiz',
+                    backgroundColor: AppColors.secondary,
+                    isLoading: _saving,
+                    onPressed: _save,
                   ),
                 ],
               ),
@@ -297,15 +275,10 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
 
   Widget _questionCard(int i) {
     final d = _drafts[i];
-
-    return Container(
+    return AppCard(
       margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: line),
-      ),
+      hasShadow: false,
+      borderColor: AppColors.borderLight,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -313,15 +286,15 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
             children: [
               Container(
                 padding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: violet.withValues(alpha: .1),
+                  color: AppColors.secondary.withValues(alpha: .1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   'Question ${i + 1}',
                   style: const TextStyle(
-                    color: violet,
+                    color: AppColors.secondary,
                     fontWeight: FontWeight.bold,
                     fontSize: 12,
                   ),
@@ -331,20 +304,26 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
               if (_drafts.length > 1)
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  onPressed: () => setState(() {
-                    _drafts.removeAt(i).dispose();
-                  }),
-                  icon: Icon(Icons.delete_outline_rounded,
-                      color: Colors.red.shade300),
+                  onPressed: () => setState(() => _drafts.removeAt(i).dispose()),
+                  icon: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: AppColors.error,
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 10),
-          _input(d.q, 'Type the question', lines: 2),
+          AppTextField(
+            controller: d.q,
+            hint: 'Type the question',
+            maxLines: 2,
+            focusColor: AppColors.secondary,
+            isDense: true,
+          ),
           const SizedBox(height: 12),
           const Text(
             'Options (tap the circle to mark the correct answer)',
-            style: TextStyle(color: textGrey, fontSize: 11.5),
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 11.5),
           ),
           const SizedBox(height: 8),
           for (var o = 0; o < 4; o++)
@@ -358,147 +337,25 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
                       d.correct == o
                           ? Icons.check_circle_rounded
                           : Icons.radio_button_unchecked_rounded,
-                      color: d.correct == o ? AppColors.success : textGrey,
+                      color: d.correct == o
+                          ? AppColors.success
+                          : AppColors.textSecondary,
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: _input(d.opts[o], 'Option ${'ABCD'[o]}'),
+                    child: AppTextField(
+                      controller: d.opts[o],
+                      hint: 'Option ${'ABCD'[o]}',
+                      focusColor: AppColors.secondary,
+                      isDense: true,
+                    ),
                   ),
                 ],
               ),
             ),
         ],
       ),
-    );
-  }
-
-  Widget _header(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-          12, MediaQuery.of(context).padding.top + 8, 18, 26),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [ink, AppColors.teacherDarkEnd],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                color: Colors.white, size: 20),
-          ),
-          const Expanded(
-            child: Text(
-              'New Quiz',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _label(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(
-      text,
-      style: const TextStyle(
-        fontWeight: FontWeight.bold,
-        fontSize: 13.5,
-        color: ink,
-      ),
-    ),
-  );
-
-  InputDecoration _decoration(String hint) => InputDecoration(
-    hintText: hint,
-    hintStyle: const TextStyle(color: textGrey, fontSize: 13),
-    filled: true,
-    fillColor: Colors.white,
-    isDense: true,
-    contentPadding:
-    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(13),
-      borderSide: const BorderSide(color: line),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(13),
-      borderSide: const BorderSide(color: line),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(13),
-      borderSide: const BorderSide(color: violet, width: 1.5),
-    ),
-  );
-
-  Widget _input(TextEditingController c, String hint,
-      {int lines = 1, bool number = false}) {
-    return TextField(
-      controller: c,
-      maxLines: lines,
-      keyboardType: number ? TextInputType.number : TextInputType.text,
-      style: const TextStyle(fontSize: 14),
-      decoration: _decoration(hint),
-    );
-  }
-
-  Widget _courseField() {
-    if (_loadingCourses) {
-      return const SizedBox(
-        height: 48,
-        child: Center(
-          child: SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2.5, color: violet),
-          ),
-        ),
-      );
-    }
-
-    if (_courses.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.warningLight,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: const Text(
-          'You have no courses yet. Create a course first.',
-          style: TextStyle(color: AppColors.warningText, fontSize: 13),
-        ),
-      );
-    }
-
-    return DropdownButtonFormField<String>(
-      initialValue: _courseId,
-      isExpanded: true,
-      decoration: _decoration('Select a course'),
-      items: _courses
-          .map(
-            (c) => DropdownMenuItem<String>(
-          value: c['id'],
-          child: Text(
-            c['code']!.isEmpty ? c['name']! : '${c['name']} (${c['code']})',
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14),
-          ),
-        ),
-      )
-          .toList(),
-      onChanged: (v) => setState(() => _courseId = v),
     );
   }
 
@@ -509,24 +366,35 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: line),
+          border: Border.all(color: AppColors.borderLight),
         ),
         child: Row(
           children: [
-            const Icon(Icons.event_rounded, color: violet, size: 21),
+            const Icon(
+              Icons.event_rounded,
+              color: AppColors.secondary,
+              size: 21,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                _date == null ? 'Choose date & time' : _formatDate(_date!),
+                _date == null
+                    ? 'Choose date & time'
+                    : DateFormatter.dateWithTime(context, _date!),
                 style: TextStyle(
                   fontSize: 14,
-                  color: _date == null ? textGrey : ink,
+                  color: _date == null
+                      ? AppColors.textSecondary
+                      : AppColors.teacherDark,
                 ),
               ),
             ),
-            const Icon(Icons.keyboard_arrow_down_rounded, color: textGrey),
+            const Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: AppColors.textSecondary,
+            ),
           ],
         ),
       ),

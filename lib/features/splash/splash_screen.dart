@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:study_mate/features/auth/screens/login_screen.dart';
+import 'package:study_mate/core/constants/app_constants.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/features/auth/screens/login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -12,9 +13,9 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _animController;
-  late Animation<double> _fadeAnim;
-  late Animation<double> _scaleAnim;
+  late final AnimationController _animController;
+  late final Animation<double> _fadeAnim;
+  late final Animation<double> _scaleAnim;
 
   @override
   void initState() {
@@ -40,23 +41,17 @@ class _SplashScreenState extends State<SplashScreen>
     _animController.forward();
 
     Timer(const Duration(seconds: 3), () {
-      if (mounted) {
-        Navigator.pushReplacement(
-          context,
-          PageRouteBuilder(
-            pageBuilder: (context, animation, secondaryAnimation) =>
-                const LoginScreen(),
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) {
-              return FadeTransition(
-                opacity: animation,
-                child: child,
-              );
-            },
-            transitionDuration: const Duration(milliseconds: 600),
-          ),
-        );
-      }
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        PageRouteBuilder(
+          pageBuilder: (_, _, _) => const LoginScreen(),
+          transitionsBuilder: (_, animation, _, child) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+          transitionDuration: const Duration(milliseconds: 600),
+        ),
+      );
     });
   }
 
@@ -85,29 +80,17 @@ class _SplashScreenState extends State<SplashScreen>
         ),
         child: Stack(
           children: [
-            // Background decorative glow
             Positioned(
               top: -60,
               right: -60,
-              child: Container(
-                width: 220,
-                height: 220,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.08),
-                ),
-              ),
+              child: _glowCircle(220, AppColors.surface.withValues(alpha: 0.08)),
             ),
             Positioned(
               bottom: -40,
               left: -40,
-              child: Container(
-                width: 180,
-                height: 180,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.secondary.withValues(alpha: 0.2),
-                ),
+              child: _glowCircle(
+                180,
+                AppColors.secondary.withValues(alpha: 0.2),
               ),
             ),
             Center(
@@ -118,12 +101,11 @@ class _SplashScreenState extends State<SplashScreen>
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      // Modern logo card with elevation
                       Container(
                         width: 110,
                         height: 110,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           borderRadius: BorderRadius.circular(28),
                           boxShadow: [
                             BoxShadow(
@@ -141,9 +123,9 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                       const SizedBox(height: 28),
                       const Text(
-                        'StudyMate',
+                        AppConstants.appName,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           fontSize: 34,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.5,
@@ -151,9 +133,9 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Your Academic Companion',
+                        AppConstants.appTagline,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           letterSpacing: 0.2,
@@ -161,9 +143,9 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Learn • Manage • Succeed',
+                        AppConstants.appSubtitle,
                         style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.75),
+                          color: AppColors.surface.withValues(alpha: 0.75),
                           fontSize: 13,
                           letterSpacing: 0.5,
                         ),
@@ -175,12 +157,12 @@ class _SplashScreenState extends State<SplashScreen>
                         padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.15),
+                          color: AppColors.surface.withValues(alpha: 0.15),
                         ),
                         child: const CircularProgressIndicator(
                           strokeWidth: 2.8,
                           valueColor: AlwaysStoppedAnimation<Color>(
-                            Colors.white,
+                            AppColors.surface,
                           ),
                         ),
                       ),
@@ -192,6 +174,14 @@ class _SplashScreenState extends State<SplashScreen>
           ],
         ),
       ),
+    );
+  }
+
+  Widget _glowCircle(double size, Color color) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(shape: BoxShape.circle, color: color),
     );
   }
 }

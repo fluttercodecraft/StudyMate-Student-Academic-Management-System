@@ -1,12 +1,20 @@
-import 'package:study_mate/services/notification_service.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:study_mate/core/constants/app_constants.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
-import 'package:flutter/material.dart';
-import 'package:study_mate/core/widgets/academic_picker.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/core/utils/file_helper.dart';
+import 'package:study_mate/core/utils/ui_helper.dart';
+import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/widgets/custom_app_bar.dart';
+import 'package:study_mate/core/widgets/custom_button.dart';
+import 'package:study_mate/core/widgets/custom_card.dart';
+import 'package:study_mate/core/widgets/custom_text_field.dart';
+import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
+import 'package:study_mate/services/notification_service.dart';
 
 class AddNoteScreen extends StatefulWidget {
   const AddNoteScreen({super.key});
@@ -16,19 +24,10 @@ class AddNoteScreen extends StatefulWidget {
 }
 
 class _AddNoteScreenState extends State<AddNoteScreen> {
-  static const Color ink = AppColors.teacherDark;
-  static const Color paper = AppColors.teacherBackground;
-  static const Color violet = AppColors.secondary;
-  static const Color textGrey = AppColors.textSecondary;
-  static const Color line = AppColors.borderLight;
-
-  static const int _maxPdfBytes = 3 * 1024 * 1024;
-
   final TextEditingController _titleCtrl = TextEditingController();
   final TextEditingController _contentCtrl = TextEditingController();
 
   List<Map<String, String>> _courses = [];
-
   String? _courseId;
   String? _dept;
   int? _sem;
@@ -53,77 +52,21 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
     super.dispose();
   }
 
-  // Convert bytes into a readable file size.
-  String formatFileSize(int bytes) {
-    if (bytes < 1024) {
-      return '$bytes B';
-    }
-
-    if (bytes < 1024 * 1024) {
-      return '${(bytes / 1024).toStringAsFixed(1)} KB';
-    }
-
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
-  }
-
   Future<void> _loadCourses() async {
     try {
-      final user = SupabaseAuthCompat.instance.currentUser;
-
-      if (user == null) {
-        if (!mounted) return;
-
-        setState(() => _loadingCourses = false);
-        _snack('Please log in again.');
-        return;
-      }
-
-      final snapshot =
-      await SupabaseDatabase.instance.ref('courses').get();
-
-      final value = snapshot.value;
-      final List<Map<String, String>> list = [];
-
-      if (value is Map) {
-        value.forEach((key, value) {
-          if (value is! Map) return;
-
-          final course = Map<String, dynamic>.from(value);
-
-          final owner = course['teacherId']?.toString();
-
-          // Show courses belonging to this teacher.
-          // Courses without an owner are also included.
-          if (owner != null &&
-              owner.isNotEmpty &&
-              owner != user.uid) {
-            return;
-          }
-
-          list.add({
-            'id': (course['courseId'] ?? key).toString(),
-            'name':
-            (course['courseName'] ?? 'Unnamed Course').toString(),
-            'code': (course['courseCode'] ?? '').toString(),
-          });
-        });
-      }
-
+      final list = await loadTeacherCourses();
       if (!mounted) return;
-
       setState(() {
         _courses = list;
         _loadingCourses = false;
       });
     } catch (e) {
       if (!mounted) return;
-
       setState(() => _loadingCourses = false);
-      _snack('Could not load courses: $e');
+      UiHelper.showSnackBar(context, 'Could not load courses: $e');
     }
   }
 
-  // Select and validate a PDF.
   Future<void> _pickPdf() async {
     try {
       final result = await FilePicker.platform.pickFiles(
@@ -131,101 +74,87 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
         allowedExtensions: ['pdf'],
         withData: true,
       );
-
       if (result == null) return;
 
       final file = result.files.single;
       final bytes = file.bytes;
-
       if (bytes == null) {
-        _snack('Could not read that file.');
+        if (mounted) {
+          UiHelper.showSnackBar(context, 'Could not read that file.');
+        }
         return;
       }
 
-      if (bytes.length > _maxPdfBytes) {
-        _snack(
-          'PDF is ${formatFileSize(bytes.length)}. '
-              'The limit is 3 MB.',
-        );
+      if (bytes.length > AppConstants.maxPdfSizeBytes) {
+        if (mounted) {
+          UiHelper.showSnackBar(
+            context,
+            'PDF is ${FileHelper.formatSize(bytes.length)}. The limit is 3 MB.',
+          );
+        }
         return;
       }
 
       if (!mounted) return;
-
       setState(() {
         _fileBytes = bytes;
         _fileName = file.name;
       });
     } catch (e) {
-      _snack('Could not pick the file: $e');
+      if (mounted) UiHelper.showSnackBar(context, 'Could not pick the file: $e');
     }
   }
 
-  // Save the note and optional PDF to Supabase.
   Future<void> _save() async {
     if (_saving) return;
 
     final title = _titleCtrl.text.trim();
     final content = _contentCtrl.text.trim();
-
-    if (_courseId == null) {
-      _snack('Please select a course.');
-      return;
-    }
-
     final dept = _dept;
     final sem = _sem;
     final section = _section;
 
+    if (_courseId == null) {
+      return UiHelper.showSnackBar(context, 'Please select a course.');
+    }
     if (dept == null || sem == null || section == null) {
-      _snack('Please choose department, semester and section.');
-      return;
+      return UiHelper.showSnackBar(
+        context,
+        'Please choose department, semester and section.',
+      );
     }
-
     if (title.isEmpty) {
-      _snack('Please enter a title.');
-      return;
+      return UiHelper.showSnackBar(context, 'Please enter a title.');
     }
-
     if (content.isEmpty && _fileBytes == null) {
-      _snack('Write some notes or attach a PDF.');
-      return;
+      return UiHelper.showSnackBar(
+        context,
+        'Write some notes or attach a PDF.',
+      );
     }
 
     final user = SupabaseAuthCompat.instance.currentUser;
-
     if (user == null) {
-      _snack('Please log in again.');
-      return;
+      return UiHelper.showSnackBar(context, 'Please log in again.');
     }
 
     setState(() => _saving = true);
 
     try {
-      final course = _courses.firstWhere(
-            (c) => c['id'] == _courseId,
-      );
-
+      final course = _courses.firstWhere((c) => c['id'] == _courseId);
       final nameSnapshot = await SupabaseDatabase.instance
           .ref('users/${user.uid}/name')
           .get();
-
       final teacherName =
-      nameSnapshot.value?.toString().trim().isNotEmpty == true
-          ? nameSnapshot.value.toString()
-          : (user.displayName ?? 'Teacher');
+          nameSnapshot.value?.toString().trim().isNotEmpty == true
+              ? nameSnapshot.value.toString()
+              : (user.displayName ?? 'Teacher');
 
-      final notesRef = SupabaseDatabase.instance.ref('notes');
-      final id = notesRef.push().key;
-
-      if (id == null) {
-        throw Exception('Could not generate a note ID.');
-      }
+      final id = SupabaseDatabase.instance.ref('notes').push().key;
+      if (id == null) throw Exception('Could not generate a note ID.');
 
       final hasFile = _fileBytes != null;
-
-      // Save the note and optional PDF in one atomic update.
-      final Map<String, Object?> updates = {
+      final updates = <String, Object?>{
         'notes/$id': {
           'noteId': id,
           'title': title,
@@ -251,7 +180,6 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
       };
 
       await SupabaseDatabase.instance.ref().update(updates);
-      // Send notification to students
       NotificationService.broadcastToAudience(
         department: dept,
         semester: sem.toString(),
@@ -263,37 +191,29 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
       );
 
       if (!mounted) return;
-
-      _snack('Notes posted successfully.');
+      UiHelper.showSnackBar(
+        context,
+        'Notes posted successfully.',
+        isSuccess: true,
+      );
       Navigator.pop(context);
     } catch (e) {
-      if (!mounted) return;
-
-      _snack('Could not save notes: $e');
+      if (mounted) UiHelper.showSnackBar(context, 'Could not save notes: $e');
     } finally {
-      if (mounted) {
-        setState(() => _saving = false);
-      }
+      if (mounted) setState(() => _saving = false);
     }
-  }
-
-  void _snack(String message) {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message)),
-      );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: paper,
+      backgroundColor: AppColors.teacherBackground,
       body: Column(
         children: [
-          _header(context),
+          const AppGradientHeader(
+            title: 'New Notes',
+            gradientColors: AppGradientHeader.teacherGradient,
+          ),
           Expanded(
             child: Center(
               child: ConstrainedBox(
@@ -303,85 +223,56 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _label('Who is this for?'),
+                      const FormFieldLabel(text: 'Who is this for?'),
                       AcademicPicker(
-                        accent: violet,
+                        accent: AppColors.secondary,
                         department: _dept,
                         semester: _sem,
                         section: _section,
-                        onDepartment: (v) {
-                          setState(() => _dept = v);
-                        },
-                        onSemester: (v) {
-                          setState(() => _sem = v);
-                        },
-                        onSection: (v) {
-                          setState(() => _section = v);
-                        },
+                        onDepartment: (v) => setState(() => _dept = v),
+                        onSemester: (v) => setState(() => _sem = v),
+                        onSection: (v) => setState(() => _section = v),
                       ),
                       const SizedBox(height: 18),
-
-                      _label('Course'),
-                      _courseField(),
+                      const FormFieldLabel(text: 'Course'),
+                      TeacherCourseField(
+                        loading: _loadingCourses,
+                        courses: _courses,
+                        selectedCourseId: _courseId,
+                        onChanged: _saving
+                            ? null
+                            : (value) => setState(() => _courseId = value),
+                      ),
                       const SizedBox(height: 18),
-
-                      _label('Title'),
-                      TextField(
+                      const FormFieldLabel(text: 'Title'),
+                      AppTextField(
                         controller: _titleCtrl,
+                        hint: 'e.g. Chapter 3: Linked Lists',
                         textCapitalization: TextCapitalization.sentences,
-                        decoration: _decoration(
-                          'e.g. Chapter 3: Linked Lists',
-                        ),
+                        focusColor: AppColors.secondary,
+                        isDense: true,
                       ),
                       const SizedBox(height: 18),
-
-                      _label('Notes'),
-                      TextField(
+                      const FormFieldLabel(text: 'Notes'),
+                      AppTextField(
                         controller: _contentCtrl,
                         maxLines: 8,
                         minLines: 5,
+                        hint:
+                            'Write the lesson notes here (optional if you attach a PDF)',
                         textCapitalization: TextCapitalization.sentences,
-                        decoration: _decoration(
-                          'Write the lesson notes here '
-                              '(optional if you attach a PDF)',
-                        ),
+                        focusColor: AppColors.secondary,
+                        isDense: true,
                       ),
                       const SizedBox(height: 18),
-
-                      _label('Attachment (PDF, optional)'),
+                      const FormFieldLabel(text: 'Attachment (PDF, optional)'),
                       _attachField(),
                       const SizedBox(height: 28),
-
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed: _saving ? null : _save,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: violet,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(15),
-                            ),
-                          ),
-                          child: _saving
-                              ? const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              color: Colors.white,
-                            ),
-                          )
-                              : const Text(
-                            'Post Notes',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
+                      AppButton(
+                        label: 'Post Notes',
+                        backgroundColor: AppColors.secondary,
+                        isLoading: _saving,
+                        onPressed: _save,
                       ),
                     ],
                   ),
@@ -400,32 +291,26 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
         onTap: _pickPdf,
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 15,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: violet.withValues(alpha: 0.35),
+              color: AppColors.secondary.withValues(alpha: 0.35),
             ),
           ),
           child: const Row(
             children: [
               Icon(
                 Icons.attach_file_rounded,
-                color: violet,
+                color: AppColors.secondary,
                 size: 21,
               ),
               SizedBox(width: 10),
               Expanded(
                 child: Text(
                   'Attach a PDF (max 3 MB)',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: violet,
-                  ),
+                  style: TextStyle(fontSize: 14, color: AppColors.secondary),
                 ),
               ),
             ],
@@ -437,23 +322,18 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: line),
+        border: Border.all(color: AppColors.borderLight),
       ),
       child: Row(
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: AppColors.errorLight,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.picture_as_pdf_rounded,
-              color: AppColors.errorDark,
-            ),
+          const IconBadge(
+            icon: Icons.picture_as_pdf_rounded,
+            color: AppColors.errorDark,
+            backgroundColor: AppColors.errorLight,
+            size: 42,
+            radius: 12,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -471,9 +351,9 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  formatFileSize(_fileBytes!.length),
+                  FileHelper.formatSize(_fileBytes!.length),
                   style: const TextStyle(
-                    color: textGrey,
+                    color: AppColors.textSecondary,
                     fontSize: 11.5,
                   ),
                 ),
@@ -484,167 +364,13 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
             tooltip: 'Remove PDF',
             onPressed: _saving
                 ? null
-                : () {
-              setState(() {
-                _fileBytes = null;
-                _fileName = null;
-              });
-            },
+                : () => setState(() {
+                      _fileBytes = null;
+                      _fileName = null;
+                    }),
             icon: const Icon(
               Icons.close_rounded,
-              color: textGrey,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _courseField() {
-    if (_loadingCourses) {
-      return const SizedBox(
-        height: 48,
-        child: Center(
-          child: SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.5,
-              color: violet,
-            ),
-          ),
-        ),
-      );
-    }
-
-    if (_courses.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.warningLight,
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: const Text(
-          'You have no courses yet. Create a course first.',
-          style: TextStyle(
-            color: AppColors.warningText,
-            fontSize: 13,
-          ),
-        ),
-      );
-    }
-
-    return DropdownButtonFormField<String>(
-      initialValue: _courseId,
-      isExpanded: true,
-      decoration: _decoration('Select a course'),
-      items: _courses.map((course) {
-        final code = course['code'] ?? '';
-        final name = course['name'] ?? 'Unnamed Course';
-
-        return DropdownMenuItem<String>(
-          value: course['id'],
-          child: Text(
-            code.isEmpty ? name : '$name ($code)',
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14),
-          ),
-        );
-      }).toList(),
-      onChanged: _saving
-          ? null
-          : (value) {
-        setState(() => _courseId = value);
-      },
-    );
-  }
-
-  Widget _label(String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontWeight: FontWeight.bold,
-          fontSize: 13.5,
-          color: ink,
-        ),
-      ),
-    );
-  }
-
-  InputDecoration _decoration(String hint) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(
-        color: textGrey,
-        fontSize: 13,
-      ),
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 14,
-        vertical: 14,
-      ),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(color: line),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(color: line),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: const BorderSide(
-          color: violet,
-          width: 1.5,
-        ),
-      ),
-    );
-  }
-
-  Widget _header(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        12,
-        MediaQuery.of(context).padding.top + 8,
-        18,
-        26,
-      ),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            ink,
-            AppColors.teacherDarkEnd,
-          ],
-        ),
-        borderRadius: BorderRadius.vertical(
-          bottom: Radius.circular(34),
-        ),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: Colors.white,
-              size: 20,
-            ),
-          ),
-          const Expanded(
-            child: Text(
-              'New Notes',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-              ),
+              color: AppColors.textSecondary,
             ),
           ),
         ],

@@ -1,18 +1,22 @@
 import 'dart:convert';
 import 'dart:io' show File;
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart' show OpenFilex, ResultType;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfx/pdfx.dart';
-import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/services/supabase_auth_compat.dart';
+import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/core/utils/date_formatter.dart';
+import 'package:study_mate/core/utils/file_helper.dart';
+import 'package:study_mate/core/utils/ui_helper.dart';
+import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/widgets/custom_app_bar.dart';
+import 'package:study_mate/core/widgets/custom_button.dart';
+import 'package:study_mate/core/widgets/custom_card.dart';
+import 'package:study_mate/core/widgets/empty_state.dart';
 
-/// Student side of Notes.
-/// Reads notes/{noteId} and shows only the ones for the student's
-/// department + semester + section. PDFs are stored as base64 in noteFiles/{noteId}.
 class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key});
 
@@ -21,38 +25,8 @@ class NotesScreen extends StatefulWidget {
 }
 
 class _NotesScreenState extends State<NotesScreen> {
-  static const Color primary = AppColors.primary;
-  static const Color primaryDark = AppColors.primaryDark;
-  static const Color background = AppColors.background;
-  static const Color textDark = AppColors.textPrimary;
-  static const Color textGrey = AppColors.textSecondary;
-  static const Color pink = AppColors.pink;
-  static const Color pinkBg = AppColors.pinkLight;
-
   String _query = '';
   String? _openingId;
-
-  BoxDecoration _card() => BoxDecoration(
-    color: Colors.white,
-    borderRadius: BorderRadius.circular(18),
-    boxShadow: const [
-      BoxShadow(
-        color: AppColors.cardShadow,
-        blurRadius: 14,
-        offset: Offset(0, 5),
-      ),
-    ],
-  );
-
-  String _date(dynamic ms) {
-    if (ms is! int) return '';
-    final d = DateTime.fromMillisecondsSinceEpoch(ms);
-    const m = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-    return '${d.day} ${m[d.month - 1]} ${d.year}';
-  }
 
   Future<void> _openPdf(Map<String, dynamic> note) async {
     final id = note['noteId'].toString();
@@ -60,10 +34,12 @@ class _NotesScreenState extends State<NotesScreen> {
 
     try {
       final snap =
-      await SupabaseDatabase.instance.ref('noteFiles/$id/data').get();
+          await SupabaseDatabase.instance.ref('noteFiles/$id/data').get();
       final b64 = snap.value?.toString();
       if (b64 == null || b64.isEmpty) {
-        _snack('This file is no longer available.');
+        if (mounted) {
+          UiHelper.showSnackBar(context, 'This file is no longer available.');
+        }
         return;
       }
 
@@ -74,11 +50,11 @@ class _NotesScreenState extends State<NotesScreen> {
         showDialog(
           context: context,
           builder: (ctx) {
-            final pdfPinchController = PdfControllerPinch(
+            final controller = PdfControllerPinch(
               document: Future.value(pdfDoc),
             );
             return Dialog(
-              backgroundColor: Colors.white,
+              backgroundColor: AppColors.surface,
               insetPadding: const EdgeInsets.all(16),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -114,11 +90,7 @@ class _NotesScreenState extends State<NotesScreen> {
                       ),
                     ),
                     const Divider(height: 1),
-                    Expanded(
-                      child: PdfViewPinch(
-                        controller: pdfPinchController,
-                      ),
-                    ),
+                    Expanded(child: PdfViewPinch(controller: controller)),
                   ],
                 ),
               ),
@@ -135,21 +107,17 @@ class _NotesScreenState extends State<NotesScreen> {
       await file.writeAsBytes(base64Decode(b64), flush: true);
 
       final result = await OpenFilex.open(file.path);
-      if (result.type != ResultType.done) {
-        _snack('Could not open the PDF: ${result.message}');
+      if (result.type != ResultType.done && mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Could not open the PDF: ${result.message}',
+        );
       }
     } catch (e) {
-      _snack('Could not open the PDF: $e');
+      if (mounted) UiHelper.showSnackBar(context, 'Could not open the PDF: $e');
     } finally {
       if (mounted) setState(() => _openingId = null);
     }
-  }
-
-  void _snack(String msg) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
@@ -157,37 +125,64 @@ class _NotesScreenState extends State<NotesScreen> {
     final user = SupabaseAuthCompat.instance.currentUser;
 
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: AppColors.background,
       body: Column(
         children: [
-          _header(context),
+          AppGradientHeader(
+            title: 'Notes',
+            icon: Icons.sticky_note_2_rounded,
+            bottom: TextField(
+              onChanged: (v) => setState(() => _query = v),
+              style: const TextStyle(fontSize: 14),
+              decoration: InputDecoration(
+                hintText: 'Search notes, courses, teachers...',
+                hintStyle: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  color: AppColors.textSecondary,
+                ),
+                filled: true,
+                fillColor: AppColors.surface,
+                contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: BorderSide.none,
+                ),
+              ),
+            ),
+          ),
           Expanded(
             child: user == null
-                ? _state(Icons.lock_outline_rounded, 'Please log in again',
-                'Your session has expired.')
+                ? const EmptyState(
+                    icon: Icons.lock_outline_rounded,
+                    title: 'Please log in again',
+                    message: 'Your session has expired.',
+                  )
                 : StreamBuilder<DatabaseEvent>(
-              stream:
-              SupabaseDatabase.instance.ref('users/${user.uid}').onValue,
-              builder: (context, profileSnap) {
-                if (!profileSnap.hasData) {
-                  return const Center(
-                      child: CircularProgressIndicator(color: primary));
-                }
-                final raw = profileSnap.data!.snapshot.value;
-                final profile = raw is Map
-                    ? Map<String, dynamic>.from(raw)
-                    : <String, dynamic>{};
+                    stream: SupabaseDatabase.instance
+                        .ref('users/${user.uid}')
+                        .onValue,
+                    builder: (context, profileSnap) {
+                      if (!profileSnap.hasData) return const LoadingState();
+                      final raw = profileSnap.data!.snapshot.value;
+                      final profile = raw is Map
+                          ? Map<String, dynamic>.from(raw)
+                          : <String, dynamic>{};
 
-                if (!hasAcademicProfile(profile)) {
-                  return _state(
-                    Icons.info_outline_rounded,
-                    'Complete your profile',
-                    'Add your department, semester and section on the dashboard to see your notes.',
-                  );
-                }
-                return _notesList(profile);
-              },
-            ),
+                      if (!hasAcademicProfile(profile)) {
+                        return const EmptyState(
+                          icon: Icons.info_outline_rounded,
+                          title: 'Complete your profile',
+                          message:
+                              'Add your department, semester and section on the dashboard to see your notes.',
+                        );
+                      }
+                      return _notesList(profile);
+                    },
+                  ),
           ),
         ],
       ),
@@ -199,13 +194,13 @@ class _NotesScreenState extends State<NotesScreen> {
       stream: SupabaseDatabase.instance.ref('notes').onValue,
       builder: (context, snap) {
         if (snap.hasError) {
-          return _state(Icons.error_outline_rounded, 'Unable to load notes',
-              '${snap.error}');
+          return EmptyState(
+            icon: Icons.error_outline_rounded,
+            title: 'Unable to load notes',
+            message: '${snap.error}',
+          );
         }
-        if (!snap.hasData) {
-          return const Center(
-              child: CircularProgressIndicator(color: primary));
-        }
+        if (!snap.hasData) return const LoadingState();
 
         final raw = snap.data!.snapshot.value;
         final notes = <Map<String, dynamic>>[];
@@ -220,9 +215,9 @@ class _NotesScreenState extends State<NotesScreen> {
         }
 
         notes.sort((a, b) {
-          final x = a['createdAt'];
-          final y = b['createdAt'];
-          if (x is! int || y is! int) return 0;
+          final x = DateFormatter.parse(a['createdAt']);
+          final y = DateFormatter.parse(b['createdAt']);
+          if (x == null || y == null) return 0;
           return y.compareTo(x);
         });
 
@@ -230,22 +225,22 @@ class _NotesScreenState extends State<NotesScreen> {
         final filtered = q.isEmpty
             ? notes
             : notes.where((n) {
-          return (n['title'] ?? '').toString().toLowerCase().contains(q) ||
-              (n['courseName'] ?? '')
-                  .toString()
-                  .toLowerCase()
-                  .contains(q) ||
-              (n['teacherName'] ?? '')
-                  .toString()
-                  .toLowerCase()
-                  .contains(q);
-        }).toList();
+                return (n['title'] ?? '').toString().toLowerCase().contains(q) ||
+                    (n['courseName'] ?? '')
+                        .toString()
+                        .toLowerCase()
+                        .contains(q) ||
+                    (n['teacherName'] ?? '')
+                        .toString()
+                        .toLowerCase()
+                        .contains(q);
+              }).toList();
 
         if (notes.isEmpty) {
-          return _state(
-            Icons.sticky_note_2_rounded,
-            'No notes yet',
-            'Notes your teachers post for your section will appear here.',
+          return const EmptyState(
+            icon: Icons.sticky_note_2_rounded,
+            title: 'No notes yet',
+            message: 'Notes your teachers post for your section will appear here.',
           );
         }
 
@@ -257,16 +252,20 @@ class _NotesScreenState extends State<NotesScreen> {
               child: Text(
                 '${filtered.length} note${filtered.length == 1 ? '' : 's'}',
                 style: const TextStyle(
-                    color: textGrey,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600),
+                  color: AppColors.textSecondary,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             if (filtered.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 40),
-                child: _state(Icons.search_off_rounded, 'No matches',
-                    'Try a different title, course or teacher.'),
+              const Padding(
+                padding: EdgeInsets.only(top: 40),
+                child: EmptyState(
+                  icon: Icons.search_off_rounded,
+                  title: 'No matches',
+                  message: 'Try a different title, course or teacher.',
+                ),
               )
             else
               ...filtered.map(_noteCard),
@@ -282,88 +281,80 @@ class _NotesScreenState extends State<NotesScreen> {
     final teacher = (n['teacherName'] ?? '').toString();
     final content = (n['content'] ?? '').toString();
     final hasFile = n['hasFile'] == true;
+    final createdAt = DateFormatter.parse(n['createdAt']);
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Container(
-        decoration: _card(),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () => _showNote(n),
-            child: Padding(
-              padding: const EdgeInsets.all(15),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: pinkBg,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Icon(
-                      hasFile
-                          ? Icons.picture_as_pdf_rounded
-                          : Icons.sticky_note_2_rounded,
-                      color: pink,
-                      size: 24,
+    return AppCard(
+      padding: const EdgeInsets.all(15),
+      onTap: () => _showNote(n),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IconBadge(
+            icon: hasFile
+                ? Icons.picture_as_pdf_rounded
+                : Icons.sticky_note_2_rounded,
+            color: AppColors.pink,
+            backgroundColor: AppColors.pinkLight,
+          ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14.5,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                if (course.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      course,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 13),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14.5,
-                                color: textDark)),
-                        if (course.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 3),
-                            child: Text(course,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    color: primary,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600)),
-                          ),
-                        if (content.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(content,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    color: textGrey,
-                                    fontSize: 12,
-                                    height: 1.4)),
-                          ),
-                        const SizedBox(height: 8),
-                        Text(
-                          [
-                            if (teacher.isNotEmpty) teacher,
-                            _date(n['createdAt']),
-                            if (hasFile) 'PDF attached',
-                          ].where((e) => e.isNotEmpty).join('  •  '),
-                          style: const TextStyle(
-                              color: textGrey, fontSize: 11.5),
-                        ),
-                      ],
+                if (content.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      content,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
                     ),
                   ),
-                ],
-              ),
+                const SizedBox(height: 8),
+                Text(
+                  [
+                    if (teacher.isNotEmpty) teacher,
+                    if (createdAt != null) DateFormatter.fullDate(createdAt),
+                    if (hasFile) 'PDF attached',
+                  ].join('  •  '),
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -376,6 +367,7 @@ class _NotesScreenState extends State<NotesScreen> {
     final hasFile = n['hasFile'] == true;
     final fileName = (n['fileName'] ?? 'document.pdf').toString();
     final size = n['fileSize'];
+    final createdAt = DateFormatter.parse(n['createdAt']);
 
     showModalBottomSheet(
       context: context,
@@ -385,9 +377,9 @@ class _NotesScreenState extends State<NotesScreen> {
         expand: false,
         initialChildSize: 0.7,
         maxChildSize: 0.95,
-        builder: (sheetContext, controller) => Container(
+        builder: (_, controller) => Container(
           decoration: const BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
           ),
           child: ListView(
@@ -399,38 +391,52 @@ class _NotesScreenState extends State<NotesScreen> {
                   width: 45,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: AppColors.border,
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
               ),
               const SizedBox(height: 20),
-              Text(title,
-                  style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: textDark)),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.textPrimary,
+                ),
+              ),
               if (course.isNotEmpty) ...[
                 const SizedBox(height: 6),
-                Text(course,
-                    style: const TextStyle(
-                        color: primary,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 13)),
+                Text(
+                  course,
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
+                ),
               ],
               const SizedBox(height: 6),
               Text(
                 [
                   if (teacher.isNotEmpty) teacher,
-                  _date(n['createdAt']),
-                ].where((e) => e.isNotEmpty).join('  •  '),
-                style: const TextStyle(color: textGrey, fontSize: 12),
+                  if (createdAt != null) DateFormatter.fullDate(createdAt),
+                ].join('  •  '),
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12,
+                ),
               ),
               const SizedBox(height: 18),
               if (content.isNotEmpty)
-                Text(content,
-                    style: const TextStyle(
-                        color: textDark, fontSize: 14, height: 1.6)),
+                Text(
+                  content,
+                  style: const TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 14,
+                    height: 1.6,
+                  ),
+                ),
               if (hasFile) ...[
                 const SizedBox(height: 22),
                 Container(
@@ -441,23 +447,32 @@ class _NotesScreenState extends State<NotesScreen> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.picture_as_pdf_rounded,
-                          color: AppColors.errorDark),
+                      const Icon(
+                        Icons.picture_as_pdf_rounded,
+                        color: AppColors.errorDark,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(fileName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13)),
+                            Text(
+                              fileName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
                             if (size is int)
-                              Text(formatFileSize(size),
-                                  style: const TextStyle(
-                                      color: textGrey, fontSize: 11.5)),
+                              Text(
+                                FileHelper.formatSize(size),
+                                style: const TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 11.5,
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -465,129 +480,17 @@ class _NotesScreenState extends State<NotesScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
+                AppButton(
+                  label: 'Open PDF',
+                  icon: Icons.open_in_new_rounded,
                   height: 50,
-                  child: ElevatedButton.icon(
-                    onPressed: _openingId == n['noteId'].toString()
-                        ? null
-                        : () => _openPdf(n),
-                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                    label: const Text('Open PDF',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                  ),
+                  borderRadius: 14,
+                  isLoading: _openingId == n['noteId'].toString(),
+                  onPressed: () => _openPdf(n),
                 ),
               ],
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _header(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-          12, MediaQuery.of(context).padding.top + 8, 18, 22),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [primary, primaryDark],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              IconButton(
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                    color: Colors.white, size: 20),
-              ),
-              const Expanded(
-                child: Text('Notes',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold)),
-              ),
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(Icons.sticky_note_2_rounded,
-                    color: Colors.white, size: 22),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Padding(
-            padding: const EdgeInsets.only(left: 6),
-            child: TextField(
-              onChanged: (v) => setState(() => _query = v),
-              style: const TextStyle(fontSize: 14),
-              decoration: InputDecoration(
-                hintText: 'Search notes, courses, teachers...',
-                hintStyle: const TextStyle(color: textGrey, fontSize: 13),
-                prefixIcon:
-                const Icon(Icons.search_rounded, color: textGrey),
-                filled: true,
-                fillColor: Colors.white,
-                contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _state(IconData icon, String title, String message) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 85,
-              height: 85,
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(25),
-              ),
-              child: Icon(icon, color: primary, size: 42),
-            ),
-            const SizedBox(height: 20),
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                    color: textDark)),
-            const SizedBox(height: 8),
-            Text(message,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    color: textGrey, fontSize: 13, height: 1.5)),
-          ],
         ),
       ),
     );

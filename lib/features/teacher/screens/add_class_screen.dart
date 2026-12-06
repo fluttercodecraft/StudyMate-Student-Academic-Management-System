@@ -1,9 +1,17 @@
-import 'package:study_mate/services/notification_service.dart';
+import 'package:flutter/material.dart';
+import 'package:study_mate/core/constants/app_constants.dart';
 import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/services/supabase_database.dart';
-import 'package:flutter/material.dart';
-import 'package:study_mate/core/widgets/academic_picker.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
+import 'package:study_mate/core/utils/date_formatter.dart';
+import 'package:study_mate/core/utils/ui_helper.dart';
+import 'package:study_mate/core/widgets/academic_picker.dart';
+import 'package:study_mate/core/widgets/custom_app_bar.dart';
+import 'package:study_mate/core/widgets/custom_button.dart';
+import 'package:study_mate/core/widgets/custom_card.dart';
+import 'package:study_mate/core/widgets/custom_text_field.dart';
+import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
+import 'package:study_mate/services/notification_service.dart';
 
 class AddClassScreen extends StatefulWidget {
   const AddClassScreen({super.key});
@@ -13,12 +21,6 @@ class AddClassScreen extends StatefulWidget {
 }
 
 class _AddClassScreenState extends State<AddClassScreen> {
-  static const Color ink = AppColors.teacherDark;
-  static const Color paper = AppColors.teacherBackground;
-  static const Color violet = AppColors.secondary;
-  static const Color textGrey = AppColors.textSecondary;
-  static const Color line = AppColors.borderLight;
-
   final _roomCtrl = TextEditingController();
 
   List<Map<String, String>> _courses = [];
@@ -46,28 +48,8 @@ class _AddClassScreenState extends State<AddClassScreen> {
   }
 
   Future<void> _loadCourses() async {
-    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
     try {
-      final snap = await SupabaseDatabase.instance.ref('courses').get();
-      final v = snap.value;
-      final list = <Map<String, String>>[];
-
-      if (v is Map) {
-        v.forEach((key, value) {
-          if (value is Map) {
-            final c = Map<String, dynamic>.from(value);
-            final owner = c['teacherId']?.toString();
-            if (owner != null && owner.isNotEmpty && owner != uid) return;
-            list.add({
-              'id': (c['courseId'] ?? key).toString(),
-              'name': (c['courseName'] ?? 'Unnamed Course').toString(),
-              'code': (c['courseCode'] ?? '').toString(),
-              'teacher': (c['teacherName'] ?? '').toString(),
-            });
-          }
-        });
-      }
-
+      final list = await loadTeacherCourses();
       if (!mounted) return;
       setState(() {
         _courses = list;
@@ -76,7 +58,7 @@ class _AddClassScreenState extends State<AddClassScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _loadingCourses = false);
-      _snack('Could not load courses: $e');
+      UiHelper.showSnackBar(context, 'Could not load courses: $e');
     }
   }
 
@@ -113,30 +95,43 @@ class _AddClassScreenState extends State<AddClassScreen> {
     final dept = _dept;
     final sem = _sem;
     final section = _section;
-    if (_courseId == null) return _snack('Please select a course.');
-    if (dept == null || sem == null || section == null) {
-      return _snack('Please choose department, semester and section.');
+    if (_courseId == null) {
+      return UiHelper.showSnackBar(context, 'Please select a course.');
     }
-    if (_date == null) return _snack('Please choose the date.');
+    if (dept == null || sem == null || section == null) {
+      return UiHelper.showSnackBar(
+        context,
+        'Please choose department, semester and section.',
+      );
+    }
+    if (_date == null) {
+      return UiHelper.showSnackBar(context, 'Please choose the date.');
+    }
     if (_start == null || _end == null) {
-      return _snack('Please choose the start and end time.');
+      return UiHelper.showSnackBar(
+        context,
+        'Please choose the start and end time.',
+      );
     }
 
     final startMin = _start!.hour * 60 + _start!.minute;
     final endMin = _end!.hour * 60 + _end!.minute;
     if (endMin <= startMin) {
-      return _snack('End time must be after the start time.');
+      return UiHelper.showSnackBar(
+        context,
+        'End time must be after the start time.',
+      );
     }
 
     final user = SupabaseAuthCompat.instance.currentUser;
-    if (user == null) return _snack('Please log in again.');
+    if (user == null) {
+      return UiHelper.showSnackBar(context, 'Please log in again.');
+    }
 
     setState(() => _saving = true);
 
     try {
       final course = _courses.firstWhere((c) => c['id'] == _courseId);
-
-      // Teacher name: course -> users node -> auth profile.
       var teacher = course['teacher'] ?? '';
       if (teacher.isEmpty) {
         final n = await SupabaseDatabase.instance
@@ -152,9 +147,19 @@ class _AddClassScreenState extends State<AddClassScreen> {
       for (var w = 0; w < _weeks; w++) {
         final id = root.child('classes').push().key!;
         final start = DateTime(
-            d.year, d.month, d.day + 7 * w, _start!.hour, _start!.minute);
-        final end =
-        DateTime(d.year, d.month, d.day + 7 * w, _end!.hour, _end!.minute);
+          d.year,
+          d.month,
+          d.day + 7 * w,
+          _start!.hour,
+          _start!.minute,
+        );
+        final end = DateTime(
+          d.year,
+          d.month,
+          d.day + 7 * w,
+          _end!.hour,
+          _end!.minute,
+        );
 
         updates['classes/$id'] = {
           'classId': id,
@@ -173,62 +178,57 @@ class _AddClassScreenState extends State<AddClassScreen> {
       }
 
       await root.update(updates);
-      // Send notification to students
       NotificationService.broadcastToAudience(
         semester: sem.toString(),
         department: dept,
         section: section,
         title: 'New Class Scheduled: ${course['name']}',
-        message: 'A new class session has been scheduled in room ${_roomCtrl.text.trim()}.',
+        message:
+            'A new class session has been scheduled in room ${_roomCtrl.text.trim()}.',
         type: 'class',
       );
 
       if (!mounted) return;
-      _snack(_weeks == 1
-          ? 'Class scheduled.'
-          : '$_weeks weekly classes scheduled.');
+      UiHelper.showSnackBar(
+        context,
+        _weeks == 1 ? 'Class scheduled.' : '$_weeks weekly classes scheduled.',
+        isSuccess: true,
+      );
       Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      _snack('Could not save: $e');
+      UiHelper.showSnackBar(context, 'Could not save: $e');
     }
-  }
-
-  void _snack(String msg) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(msg)));
-  }
-
-  String _formatDate(DateTime d) {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const m = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-    return '${days[d.weekday - 1]}, ${d.day} ${m[d.month - 1]} ${d.year}';
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: paper,
+      backgroundColor: AppColors.teacherBackground,
       body: Column(
         children: [
-          _header(context),
+          const AppGradientHeader(
+            title: 'Schedule Class',
+            gradientColors: AppGradientHeader.teacherGradient,
+          ),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(18, 22, 18, 30),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _label('Course'),
-                  _courseField(),
+                  const FormFieldLabel(text: 'Course'),
+                  TeacherCourseField(
+                    loading: _loadingCourses,
+                    courses: _courses,
+                    selectedCourseId: _courseId,
+                    onChanged: (v) => setState(() => _courseId = v),
+                  ),
                   const SizedBox(height: 18),
-                  _label('Department, semester & section'),
+                  const FormFieldLabel(text: 'Department, semester & section'),
                   AcademicPicker(
-                    accent: violet,
+                    accent: AppColors.secondary,
                     department: _dept,
                     semester: _sem,
                     section: _section,
@@ -237,10 +237,12 @@ class _AddClassScreenState extends State<AddClassScreen> {
                     onSection: (v) => setState(() => _section = v),
                   ),
                   const SizedBox(height: 18),
-                  _label('Date'),
+                  const FormFieldLabel(text: 'Date'),
                   _pickerTile(
                     Icons.event_rounded,
-                    _date == null ? 'Choose date' : _formatDate(_date!),
+                    _date == null
+                        ? 'Choose date'
+                        : DateFormatter.dayFull(_date!),
                     _date != null,
                     _pickDate,
                   ),
@@ -251,12 +253,12 @@ class _AddClassScreenState extends State<AddClassScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _label('Starts'),
+                            const FormFieldLabel(text: 'Starts'),
                             _pickerTile(
                               Icons.schedule_rounded,
                               _start?.format(context) ?? 'Start',
                               _start != null,
-                                  () => _pickTime(true),
+                              () => _pickTime(true),
                             ),
                           ],
                         ),
@@ -266,12 +268,12 @@ class _AddClassScreenState extends State<AddClassScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _label('Ends'),
+                            const FormFieldLabel(text: 'Ends'),
                             _pickerTile(
                               Icons.schedule_rounded,
                               _end?.format(context) ?? 'End',
                               _end != null,
-                                  () => _pickTime(false),
+                              () => _pickTime(false),
                             ),
                           ],
                         ),
@@ -279,46 +281,22 @@ class _AddClassScreenState extends State<AddClassScreen> {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  _label('Room'),
-                  TextField(
+                  const FormFieldLabel(text: 'Room'),
+                  AppTextField(
                     controller: _roomCtrl,
-                    style: const TextStyle(fontSize: 14),
-                    decoration: _decoration('e.g. 204 (optional)'),
+                    hint: 'e.g. 204 (optional)',
+                    focusColor: AppColors.secondary,
+                    isDense: true,
                   ),
                   const SizedBox(height: 18),
-                  _label('Repeat weekly'),
+                  const FormFieldLabel(text: 'Repeat weekly'),
                   _weeksStepper(),
                   const SizedBox(height: 28),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed: _saving ? null : _save,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: violet,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                      ),
-                      child: _saving
-                          ? const SizedBox(
-                        width: 22,
-                        height: 22,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Colors.white,
-                        ),
-                      )
-                          : const Text(
-                        'Schedule Class',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                        ),
-                      ),
-                    ),
+                  AppButton(
+                    label: 'Schedule Class',
+                    backgroundColor: AppColors.secondary,
+                    isLoading: _saving,
+                    onPressed: _save,
                   ),
                 ],
               ),
@@ -333,16 +311,16 @@ class _AddClassScreenState extends State<AddClassScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(13),
-        border: Border.all(color: line),
+        border: Border.all(color: AppColors.borderLight),
       ),
       child: Row(
         children: [
           IconButton(
             onPressed: _weeks > 1 ? () => setState(() => _weeks--) : null,
             icon: const Icon(Icons.remove_circle_outline_rounded),
-            color: violet,
+            color: AppColors.secondary,
           ),
           Expanded(
             child: Column(
@@ -350,96 +328,40 @@ class _AddClassScreenState extends State<AddClassScreen> {
                 Text(
                   _weeks == 1 ? 'Just once' : 'Every week for $_weeks weeks',
                   style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 14, color: ink),
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                    color: AppColors.teacherDark,
+                  ),
                 ),
                 if (_weeks > 1)
                   const Text(
                     'Creates one class per week',
-                    style: TextStyle(color: textGrey, fontSize: 11),
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: 11,
+                    ),
                   ),
               ],
             ),
           ),
           IconButton(
-            onPressed: _weeks < 16 ? () => setState(() => _weeks++) : null,
+            onPressed: _weeks < AppConstants.maxWeeklyClassRepeats
+                ? () => setState(() => _weeks++)
+                : null,
             icon: const Icon(Icons.add_circle_outline_rounded),
-            color: violet,
+            color: AppColors.secondary,
           ),
         ],
       ),
     );
   }
-
-  Widget _header(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-          12, MediaQuery.of(context).padding.top + 8, 18, 26),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [ink, AppColors.teacherDarkEnd],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(34)),
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            onPressed: () => Navigator.pop(context),
-            icon: const Icon(Icons.arrow_back_ios_new_rounded,
-                color: Colors.white, size: 20),
-          ),
-          const Expanded(
-            child: Text(
-              'Schedule Class',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _label(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 8),
-    child: Text(
-      text,
-      style: const TextStyle(
-        fontWeight: FontWeight.bold,
-        fontSize: 13.5,
-        color: ink,
-      ),
-    ),
-  );
-
-  InputDecoration _decoration(String hint) => InputDecoration(
-    hintText: hint,
-    hintStyle: const TextStyle(color: textGrey, fontSize: 13),
-    filled: true,
-    fillColor: Colors.white,
-    contentPadding:
-    const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(13),
-      borderSide: const BorderSide(color: line),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(13),
-      borderSide: const BorderSide(color: line),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(13),
-      borderSide: const BorderSide(color: violet, width: 1.5),
-    ),
-  );
 
   Widget _pickerTile(
-      IconData icon, String text, bool filled, VoidCallback onTap) {
+    IconData icon,
+    String text,
+    bool filled,
+    VoidCallback onTap,
+  ) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(13),
@@ -447,75 +369,27 @@ class _AddClassScreenState extends State<AddClassScreen> {
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surface,
           borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: line),
+          border: Border.all(color: AppColors.borderLight),
         ),
         child: Row(
           children: [
-            Icon(icon, color: violet, size: 20),
+            Icon(icon, color: AppColors.secondary, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 text,
                 style: TextStyle(
                   fontSize: 14,
-                  color: filled ? ink : textGrey,
+                  color:
+                      filled ? AppColors.teacherDark : AppColors.textSecondary,
                 ),
               ),
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _courseField() {
-    if (_loadingCourses) {
-      return const SizedBox(
-        height: 48,
-        child: Center(
-          child: SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2.5, color: violet),
-          ),
-        ),
-      );
-    }
-
-    if (_courses.isEmpty) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.warningLight,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: const Text(
-          'You have no courses yet. Create a course first.',
-          style: TextStyle(color: AppColors.warningText, fontSize: 13),
-        ),
-      );
-    }
-
-    return DropdownButtonFormField<String>(
-      initialValue: _courseId,
-      isExpanded: true,
-      decoration: _decoration('Select a course'),
-      items: _courses
-          .map(
-            (c) => DropdownMenuItem<String>(
-          value: c['id'],
-          child: Text(
-            c['code']!.isEmpty ? c['name']! : '${c['name']} (${c['code']})',
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 14),
-          ),
-        ),
-      )
-          .toList(),
-      onChanged: (v) => setState(() => _courseId = v),
     );
   }
 }
