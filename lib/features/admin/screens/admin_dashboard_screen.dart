@@ -13,7 +13,6 @@ import 'package:study_mate/features/admin/screens/manage_users_screen.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
 import 'package:study_mate/navigation/app_routes.dart';
 
-/// Separate dashboard dedicated to Administrators.
 class AdminDashboardScreen extends StatelessWidget {
   const AdminDashboardScreen({super.key});
 
