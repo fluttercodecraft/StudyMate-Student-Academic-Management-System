@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/widgets/course_card.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/student/screens/course_details_screen.dart';
 
 class CoursesScreen extends StatefulWidget {
@@ -14,13 +14,12 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
-  final DatabaseReference _coursesRef =
-      SupabaseDatabase.instance.ref('courses');
-
   String _query = '';
 
   @override
   Widget build(BuildContext context) {
+    final store = AppDataStore.instance;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -52,33 +51,10 @@ class _CoursesScreenState extends State<CoursesScreen> {
             ),
           ),
           Expanded(
-            child: StreamBuilder<DatabaseEvent>(
-              stream: _coursesRef.onValue,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const LoadingState();
-                }
-
-                if (snapshot.hasError) {
-                  return EmptyState(
-                    icon: Icons.error_outline_rounded,
-                    title: 'Unable to load courses',
-                    message: '${snapshot.error}',
-                  );
-                }
-
-                final data = snapshot.data?.snapshot.value;
-                final courses = <Map<String, dynamic>>[];
-
-                if (data is Map) {
-                  data.forEach((key, value) {
-                    if (value is Map) {
-                      final course = Map<String, dynamic>.from(value);
-                      course['courseId'] = course['courseId'] ?? key;
-                      courses.add(course);
-                    }
-                  });
-                }
+            child: AnimatedBuilder(
+              animation: store,
+              builder: (context, _) {
+                final courses = store.courses;
 
                 if (courses.isEmpty) {
                   return const EmptyState(
@@ -92,20 +68,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
                 final filtered = q.isEmpty
                     ? courses
                     : courses.where((c) {
-                        final name =
-                            (c['courseName'] ?? '').toString().toLowerCase();
-                        final code =
-                            (c['courseCode'] ?? '').toString().toLowerCase();
-                        final teacher =
-                            (c['teacherName'] ?? '').toString().toLowerCase();
-                        return name.contains(q) ||
-                            code.contains(q) ||
-                            teacher.contains(q);
+                        return c.courseName.toLowerCase().contains(q) ||
+                            c.courseCode.toLowerCase().contains(q) ||
+                            c.teacherName.toLowerCase().contains(q);
                       }).toList();
 
                 return RefreshIndicator(
                   color: AppColors.primary,
-                  onRefresh: () async => _coursesRef.once(),
+                  onRefresh: () async {},
                   child: filtered.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -139,25 +109,27 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             }
 
                             final course = filtered[index - 1];
-                            final courseId =
-                                course['courseId']?.toString() ?? '';
 
                             return CourseCard(
-                              title: course['courseName']?.toString() ??
-                                  'Unnamed Course',
-                              code:
-                                  course['courseCode']?.toString() ?? 'No Code',
-                              description: course['description']?.toString() ??
-                                  'No description available',
-                              instructor: course['teacherName']?.toString() ??
-                                  'Teacher',
+                              title: course.courseName.isEmpty
+                                  ? 'Unnamed Course'
+                                  : course.courseName,
+                              code: course.courseCode.isEmpty
+                                  ? 'No Code'
+                                  : course.courseCode,
+                              description: course.description.isEmpty
+                                  ? 'No description available'
+                                  : course.description,
+                              instructor: course.teacherName.isEmpty
+                                  ? 'Teacher'
+                                  : course.teacherName,
                               index: index - 1,
                               onTap: () {
                                 Navigator.push(
                                   context,
                                   MaterialPageRoute(
                                     builder: (_) => CourseDetailsScreen(
-                                      courseId: courseId,
+                                      courseId: course.id,
                                     ),
                                   ),
                                 );

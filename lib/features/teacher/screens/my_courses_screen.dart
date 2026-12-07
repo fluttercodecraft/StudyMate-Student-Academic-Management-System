@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
 import 'package:study_mate/core/widgets/course_card.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/navigation/app_routes.dart';
 import 'package:study_mate/services/course_service.dart';
 
@@ -28,26 +28,19 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
     );
     if (!ok) return;
 
-    try {
-      await _courseService.deleteCourse(courseId);
-      if (!mounted) return;
-      UiHelper.showSnackBar(
-        context,
-        'Course deleted successfully.',
-        isSuccess: true,
-      );
-    } catch (e) {
-      if (!mounted) return;
-      UiHelper.showSnackBar(
-        context,
-        'Failed to delete course: $e',
-        isSuccess: false,
-      );
-    }
+    _courseService.deleteCourse(courseId);
+    if (!mounted) return;
+    UiHelper.showSnackBar(
+      context,
+      'Course deleted successfully.',
+      isSuccess: true,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final store = AppDataStore.instance;
+
     return Scaffold(
       backgroundColor: AppColors.backgroundLight,
       body: Column(
@@ -58,33 +51,13 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
             icon: Icons.menu_book_rounded,
           ),
           Expanded(
-            child: StreamBuilder<DatabaseEvent>(
-              stream: _courseService.getCourses(),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const LoadingState();
-                }
-
-                if (snapshot.hasError) {
-                  return EmptyState(
-                    icon: Icons.error_outline_rounded,
-                    title: 'Something went wrong',
-                    message: '${snapshot.error}',
-                  );
-                }
-
-                final data = snapshot.data?.snapshot.value;
-                final courses = <Map<String, dynamic>>[];
-
-                if (data is Map) {
-                  data.forEach((key, value) {
-                    if (value is Map) {
-                      final course = Map<String, dynamic>.from(value);
-                      course['courseId'] = course['courseId'] ?? key;
-                      courses.add(course);
-                    }
-                  });
-                }
+            child: AnimatedBuilder(
+              animation: store,
+              builder: (context, _) {
+                final uid = store.currentUser?.id;
+                final courses = uid == null
+                    ? _courseService.getCourses()
+                    : store.coursesForTeacher(uid);
 
                 if (courses.isEmpty) {
                   return EmptyState(
@@ -100,7 +73,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
 
                 return RefreshIndicator(
                   color: AppColors.primary,
-                  onRefresh: () async => setState(() {}),
+                  onRefresh: () async {},
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                     itemCount: courses.length + 1,
@@ -120,17 +93,21 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
                       }
 
                       final course = courses[index - 1];
-                      final courseId = course['courseId']?.toString() ?? '';
-                      final courseName = course['courseName']?.toString() ??
-                          'Unnamed Course';
+                      final courseName = course.courseName.isEmpty
+                          ? 'Unnamed Course'
+                          : course.courseName;
 
                       return CourseCard(
                         title: courseName,
-                        code: course['courseCode']?.toString() ?? 'No Code',
-                        description: course['description']?.toString() ??
-                            'No description available',
-                        instructor:
-                            course['teacherName']?.toString() ?? 'Teacher',
+                        code: course.courseCode.isEmpty
+                            ? 'No Code'
+                            : course.courseCode,
+                        description: course.description.isEmpty
+                            ? 'No description available'
+                            : course.description,
+                        instructor: course.teacherName.isEmpty
+                            ? 'Teacher'
+                            : course.teacherName,
                         index: index - 1,
                         badge: Container(
                           padding: const EdgeInsets.symmetric(
@@ -156,7 +133,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
                             color: AppColors.error,
                           ),
                           onPressed: () =>
-                              _confirmDelete(courseId, courseName),
+                              _confirmDelete(course.id, courseName),
                         ),
                       );
                     },

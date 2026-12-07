@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
+import 'package:study_mate/data/dummy_data.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -23,44 +23,30 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
 
-    try {
-      await SupabaseAuthCompat.instance.sendPasswordResetEmail(
-        email: _emailController.text.trim().toLowerCase(),
-      );
+    final email = _emailController.text.trim().toLowerCase();
+    final exists =
+        AppDataStore.instance.users.any((u) => u.email.toLowerCase() == email);
 
-      if (!mounted) return;
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (!exists) {
       UiHelper.showSnackBar(
         context,
-        'Password reset email sent! Please check your inbox.',
-        isSuccess: true,
+        'No account registered with this email.',
+        isSuccess: false,
       );
-      Navigator.pop(context);
-    } on AuthException catch (e) {
-      String message = 'Failed to send reset link';
-      final msg = e.message.toLowerCase();
-      final code = e.code?.toLowerCase() ?? '';
-
-      if (code == 'user-not-found' || msg.contains('not found')) {
-        message = 'No account registered with this email';
-      } else if (code == 'invalid-email' || msg.contains('valid email')) {
-        message = 'Please enter a valid email address';
-      } else if (e.message.isNotEmpty) {
-        message = e.message;
-      }
-
-      if (mounted) UiHelper.showSnackBar(context, message, isSuccess: false);
-    } catch (_) {
-      if (mounted) {
-        UiHelper.showSnackBar(
-          context,
-          'Something went wrong. Please try again.',
-          isSuccess: false,
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _isLoading = false);
+      return;
     }
+
+    UiHelper.showSnackBar(
+      context,
+      'Demo reset simulated for $email (frontend mode).',
+      isSuccess: true,
+    );
+    Navigator.pop(context);
   }
 
   @override

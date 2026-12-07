@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:study_mate/core/constants/app_constants.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/data/dummy_data.dart';
 
 class AttendanceScreen extends StatelessWidget {
   const AttendanceScreen({super.key});
@@ -29,7 +28,7 @@ class AttendanceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = SupabaseAuthCompat.instance.currentUser;
+    final store = AppDataStore.instance;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -40,70 +39,44 @@ class AttendanceScreen extends StatelessWidget {
             icon: Icons.fact_check_rounded,
           ),
           Expanded(
-            child: user == null
-                ? const Center(child: Text('Please log in again.'))
-                : StreamBuilder<DatabaseEvent>(
-                    stream: SupabaseDatabase.instance.ref('attendance').onValue,
-                    builder: (context, snap) {
-                      if (snap.hasError) {
-                        return EmptyState(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load attendance',
-                          message: '${snap.error}',
-                        );
-                      }
-                      if (!snap.hasData) return const LoadingState();
+            child: AnimatedBuilder(
+              animation: store,
+              builder: (context, _) {
+                final user = store.currentUser;
+                if (user == null) {
+                  return const Center(child: Text('Please log in again.'));
+                }
 
-                      final att = snap.data!.snapshot.value;
-                      final records = <Map<String, dynamic>>[];
+                final records = store.attendanceRecords
+                    .where((r) => r.studentId == user.id)
+                    .map(
+                      (r) => {
+                        'subject': r.courseName,
+                        'startAt': r.timestamp,
+                        'status': r.status,
+                      },
+                    )
+                    .toList();
 
-                      if (att is Map) {
-                        att.forEach((_, sheet) {
-                          if (sheet is! Map) return;
-                          if (sheet['records'] is Map &&
-                              (sheet['records'] as Map)[user.uid] is Map) {
-                            final mine =
-                                (sheet['records'] as Map)[user.uid] as Map;
-                            records.add({
-                              'subject':
-                                  (sheet['courseName'] ?? 'Class').toString(),
-                              'startAt': sheet['date'],
-                              'status': mine['status']?.toString() ?? 'absent',
-                            });
-                          } else if ((sheet['studentId'] ?? sheet['student_id'])
-                                  ?.toString() ==
-                              user.uid) {
-                            records.add({
-                              'subject': (sheet['courseName'] ??
-                                      sheet['course_name'] ??
-                                      'Class')
-                                  .toString(),
-                              'startAt': sheet['timestamp'] ?? sheet['date'],
-                              'status': (sheet['status'] ?? 'absent').toString(),
-                            });
-                          }
-                        });
-                      }
+                if (records.isEmpty) {
+                  return const EmptyState(
+                    icon: Icons.fact_check_rounded,
+                    title: 'No attendance yet',
+                    message:
+                        'Your attendance will appear here once your teachers mark it.',
+                  );
+                }
 
-                      if (records.isEmpty) {
-                        return const EmptyState(
-                          icon: Icons.fact_check_rounded,
-                          title: 'No attendance yet',
-                          message:
-                              'Your attendance will appear here once your teachers mark it.',
-                        );
-                      }
+                records.sort((a, b) {
+                  final x = DateFormatter.parse(a['startAt']);
+                  final y = DateFormatter.parse(b['startAt']);
+                  if (x == null || y == null) return 0;
+                  return y.compareTo(x);
+                });
 
-                      records.sort((a, b) {
-                        final x = DateFormatter.parse(a['startAt']);
-                        final y = DateFormatter.parse(b['startAt']);
-                        if (x == null || y == null) return 0;
-                        return y.compareTo(x);
-                      });
-
-                      return _content(records);
-                    },
-                  ),
+                return _content(records);
+              },
+            ),
           ),
         ],
       ),

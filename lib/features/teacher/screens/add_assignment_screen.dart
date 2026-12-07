@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
@@ -9,6 +7,7 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
+import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
 
 class AddAssignmentScreen extends StatefulWidget {
@@ -105,99 +104,37 @@ class _AddAssignmentScreenState extends State<AddAssignmentScreen> {
       return;
     }
 
-    final user = SupabaseAuthCompat.instance.currentUser;
+    final user = AppDataStore.instance.currentUser;
     if (user == null) {
       UiHelper.showSnackBar(context, 'Please log in again.');
       return;
     }
 
     setState(() => _saving = true);
+    await Future<void>.delayed(const Duration(milliseconds: 120));
 
-    try {
-      final course = _courses.firstWhere((item) => item['id'] == _courseId);
-      final database = SupabaseDatabase.instance;
-      final assignmentRef = database.ref('assignments').push();
-      final assignmentId = assignmentRef.key;
+    final course = _courses.firstWhere((item) => item['id'] == _courseId);
+    final notificationCount = AppDataStore.instance.addAssignment(
+      title: title,
+      description: description,
+      courseId: _courseId!,
+      courseName: course['name'] ?? 'Course',
+      dueDate: _due!,
+      teacherId: user.id,
+      department: _department!,
+      semester: _semester!,
+      section: _section!,
+    );
 
-      if (assignmentId == null) {
-        throw Exception('Could not create assignment ID.');
-      }
+    if (!mounted) return;
+    setState(() => _saving = false);
 
-      final usersSnapshot = await database.ref('users').get();
-      final updates = <String, dynamic>{};
+    final message = notificationCount > 0
+        ? 'Assignment created. $notificationCount student(s) notified in the app.'
+        : 'Assignment created, but no matching students were found.';
 
-      updates['assignments/$assignmentId'] = <String, dynamic>{
-        'assignmentId': assignmentId,
-        'title': title,
-        'description': description,
-        'courseId': _courseId,
-        'courseName': course['name'],
-        'dueDate': _due!.millisecondsSinceEpoch,
-        'teacherId': user.uid,
-        'department': _department,
-        'semester': _semester.toString(),
-        'section': _section,
-        'createdAt': ServerValue.timestamp,
-      };
-
-      var notificationCount = 0;
-      final usersValue = usersSnapshot.value;
-
-      if (usersValue is Map) {
-        usersValue.forEach((uid, value) {
-          if (value is! Map) return;
-          final student = Map<String, dynamic>.from(value);
-          final studentUid = uid.toString();
-          final role =
-              (student['role'] ?? '').toString().trim().toLowerCase();
-          final dept = (student['department'] ?? '').toString().trim();
-          final sem = (student['semester'] ?? '').toString().trim();
-          final sec = (student['section'] ?? '').toString().trim().toUpperCase();
-
-          if (role != 'student' || studentUid == user.uid) return;
-          if (dept != _department || sem != _semester.toString()) return;
-          if (sec.isNotEmpty && sec != _section!.toUpperCase()) return;
-
-          final notificationId =
-              database.ref('notifications/$studentUid').push().key;
-          if (notificationId == null) return;
-
-          updates['notifications/$studentUid/$notificationId'] =
-              <String, dynamic>{
-            'notificationId': notificationId,
-            'recipientId': studentUid,
-            'type': 'assignment',
-            'title': 'New Assignment: $title',
-            'body':
-                '${course['name']} — Due ${DateFormatter.dateWithTime(context, _due!)}',
-            'assignmentId': assignmentId,
-            'courseId': _courseId,
-            'courseName': course['name'],
-            'teacherId': user.uid,
-            'department': _department,
-            'semester': _semester.toString(),
-            'section': _section,
-            'createdAt': ServerValue.timestamp,
-            'isRead': false,
-          };
-          notificationCount++;
-        });
-      }
-
-      await database.ref().update(updates);
-      if (!mounted) return;
-
-      final message = notificationCount > 0
-          ? 'Assignment created. $notificationCount student(s) notified in the app.'
-          : 'Assignment created, but no matching students were found.';
-
-      UiHelper.showSnackBar(context, message, isSuccess: true);
-      Navigator.pop(context);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      UiHelper.showSnackBar(context, 'Could not save assignment: $e');
-    }
+    UiHelper.showSnackBar(context, message, isSuccess: true);
+    Navigator.pop(context);
   }
 
   @override

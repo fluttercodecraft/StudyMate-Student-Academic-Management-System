@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
-import 'package:study_mate/core/utils/ui_helper.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
 import 'package:study_mate/core/widgets/notification_tile.dart';
+import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/student/screens/assignments_screen.dart';
 import 'package:study_mate/features/student/screens/attendance_screen.dart';
 import 'package:study_mate/features/student/screens/marks_screen.dart';
@@ -43,12 +41,6 @@ class NotificationsScreen extends StatelessWidget {
     };
   }
 
-  Future<void> _markAsRead(String uid, String notificationId) async {
-    await SupabaseDatabase.instance
-        .ref('notifications/$uid/$notificationId')
-        .update({'isRead': true, 'is_read': true});
-  }
-
   void _navigateToTarget(BuildContext context, String? type) {
     final Widget? screen = switch (type?.toLowerCase()) {
       'assignment' => const AssignmentsScreen(),
@@ -66,14 +58,7 @@ class NotificationsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
-
-    if (uid == null) {
-      return const Scaffold(
-        backgroundColor: AppColors.background,
-        body: Center(child: Text('Please log in to view notifications.')),
-      );
-    }
+    final store = AppDataStore.instance;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -81,49 +66,18 @@ class NotificationsScreen extends StatelessWidget {
         children: [
           const AppGradientHeader(title: 'Notifications'),
           Expanded(
-            child: StreamBuilder<DatabaseEvent>(
-              stream:
-                  SupabaseDatabase.instance.ref('notifications/$uid').onValue,
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return EmptyState(
-                    icon: Icons.error_outline_rounded,
-                    title: 'Unable to load notifications',
-                    message: '${snapshot.error}',
+            child: AnimatedBuilder(
+              animation: store,
+              builder: (context, _) {
+                final uid = store.currentUser?.id;
+                if (uid == null) {
+                  return const Center(
+                    child: Text('Please log in to view notifications.'),
                   );
                 }
 
-                if (snapshot.connectionState == ConnectionState.waiting &&
-                    !snapshot.hasData) {
-                  return const LoadingState();
-                }
-
-                final raw = snapshot.data?.snapshot.value;
-                final items = <Map<String, dynamic>>[];
-
-                if (raw is Map) {
-                  raw.forEach((key, value) {
-                    if (value is Map) {
-                      final notification = Map<String, dynamic>.from(value);
-                      notification['notificationId'] =
-                          notification['notificationId'] ?? key.toString();
-                      items.add(notification);
-                    }
-                  });
-                }
-
-                items.sort((a, b) {
-                  final aTime = DateFormatter.parse(a['createdAt']);
-                  final bTime = DateFormatter.parse(b['createdAt']);
-                  if (aTime != null && bTime != null) {
-                    return bTime.compareTo(aTime);
-                  }
-                  return 0;
-                });
-
-                final unreadCount = items.where((item) {
-                  return item['isRead'] != true && item['is_read'] != true;
-                }).length;
+                final items = store.notificationsForUser(uid);
+                final unreadCount = items.where((item) => !item.isRead).length;
 
                 if (items.isEmpty) {
                   return const EmptyState(
@@ -204,47 +158,23 @@ class NotificationsScreen extends StatelessWidget {
                         itemCount: items.length,
                         itemBuilder: (context, index) {
                           final item = items[index];
-                          final title = item['title']?.toString() ?? 'Update';
-                          final body =
-                              (item['message'] ?? item['body'])?.toString() ??
-                                  '';
-                          final type = item['type']?.toString();
-                          final notificationId =
-                              item['notificationId'].toString();
-                          final time = DateFormatter.parse(item['createdAt']);
-                          final color = _getColor(type);
-                          final isRead = item['isRead'] == true ||
-                              item['is_read'] == true;
+                          final color = _getColor(item.type);
 
                           return NotificationTile(
-                            title: title,
-                            message: body,
-                            timeText: time == null
-                                ? null
-                                : DateFormatter.shortDateWithTime(
-                                    context,
-                                    time,
-                                  ),
-                            icon: _getIcon(type),
+                            title: item.title.isEmpty ? 'Update' : item.title,
+                            message: item.message,
+                            timeText: DateFormatter.shortDateWithTime(
+                              context,
+                              item.createdAt,
+                            ),
+                            icon: _getIcon(item.type),
                             color: color,
-                            isRead: isRead,
-                            onTap: () async {
-                              try {
-                                if (!isRead) {
-                                  await _markAsRead(uid, notificationId);
-                                }
-                              } catch (error) {
-                                if (context.mounted) {
-                                  UiHelper.showSnackBar(
-                                    context,
-                                    'Could not update notification: $error',
-                                  );
-                                }
-                                return;
+                            isRead: item.isRead,
+                            onTap: () {
+                              if (!item.isRead) {
+                                store.markNotificationRead(item.id);
                               }
-                              if (context.mounted) {
-                                _navigateToTarget(context, type);
-                              }
+                              _navigateToTarget(context, item.type);
                             },
                           );
                         },

@@ -1,138 +1,65 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
-import 'package:study_mate/core/services/supabase_service.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/file_helper.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/student/screens/assignments_screen.dart';
 import 'package:study_mate/features/student/screens/notes_screen.dart';
 import 'package:study_mate/features/student/screens/quizzes_screen.dart';
 
-class CourseDetailsScreen extends StatefulWidget {
+class CourseDetailsScreen extends StatelessWidget {
   final String courseId;
 
   const CourseDetailsScreen({super.key, required this.courseId});
 
-  @override
-  State<CourseDetailsScreen> createState() => _CourseDetailsScreenState();
-}
-
-class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
-  bool _isEnrolled = false;
-  bool _enrolling = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkEnrollment();
-  }
-
-  Future<void> _checkEnrollment() async {
-    final user = SupabaseAuthCompat.instance.currentUser;
-    if (user == null) return;
-
-    try {
-      final rows = await SupabaseService.client
-          .from('enrollments')
-          .select()
-          .or('courseId.eq.${widget.courseId},course_id.eq.${widget.courseId}')
-          .or('studentId.eq.${user.uid},student_id.eq.${user.uid}');
-
-      if (mounted) setState(() => _isEnrolled = rows.isNotEmpty);
-    } catch (_) {}
-  }
-
-  Future<void> _toggleEnrollment(String courseName) async {
-    final user = SupabaseAuthCompat.instance.currentUser;
+  void _toggleEnrollment(BuildContext context, String courseName, bool wasEnrolled) {
+    final store = AppDataStore.instance;
+    final user = store.currentUser;
     if (user == null) {
       UiHelper.showSnackBar(context, 'Please log in again.');
       return;
     }
 
-    setState(() => _enrolling = true);
-
-    try {
-      if (_isEnrolled) {
-        await SupabaseService.client
-            .from('enrollments')
-            .delete()
-            .or('courseId.eq.${widget.courseId},course_id.eq.${widget.courseId}')
-            .or('studentId.eq.${user.uid},student_id.eq.${user.uid}');
-
-        if (!mounted) return;
-        setState(() {
-          _isEnrolled = false;
-          _enrolling = false;
-        });
-        UiHelper.showSnackBar(context, 'Unenrolled from $courseName.');
-      } else {
-        final enrollmentId = 'enr_${widget.courseId}_${user.uid}';
-        await SupabaseService.client.from('enrollments').upsert({
-          'id': enrollmentId,
-          'courseId': widget.courseId,
-          'course_id': widget.courseId,
-          'studentId': user.uid,
-          'student_id': user.uid,
-          'enrolledAt': DateTime.now().toIso8601String(),
-          'enrolled_at': DateTime.now().toIso8601String(),
-        });
-
-        if (!mounted) return;
-        setState(() {
-          _isEnrolled = true;
-          _enrolling = false;
-        });
-        UiHelper.showSnackBar(
-          context,
-          'Enrolled in $courseName successfully!',
-          isSuccess: true,
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _enrolling = false);
+    store.toggleEnrollment(courseId, user.id);
+    if (wasEnrolled) {
+      UiHelper.showSnackBar(context, 'Unenrolled from $courseName.');
+    } else {
       UiHelper.showSnackBar(
         context,
-        'Enrollment action failed: $e',
-        isSuccess: false,
+        'Enrolled in $courseName successfully!',
+        isSuccess: true,
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final ref = SupabaseDatabase.instance.ref('courses/${widget.courseId}');
+    final store = AppDataStore.instance;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: StreamBuilder<DatabaseEvent>(
-        stream: ref.onValue,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const LoadingState();
-          }
-
-          if (snapshot.hasError) {
-            return _errorBody(
-              context,
-              'Unable to load course.\n${snapshot.error}',
-            );
-          }
-
-          final value = snapshot.data?.snapshot.value;
-          if (value is! Map) {
+      body: AnimatedBuilder(
+        animation: store,
+        builder: (context, _) {
+          final course = store.getCourseById(courseId);
+          if (course == null) {
             return _errorBody(context, 'This course no longer exists.');
           }
 
-          final course = Map<String, dynamic>.from(value);
-          final name = (course['courseName'] ?? 'Unnamed Course').toString();
-          final code = (course['courseCode'] ?? 'No Code').toString();
-          final description =
-              (course['description'] ?? 'No description available.').toString();
-          final teacher = (course['teacherName'] ?? 'Teacher').toString();
+          final user = store.currentUser;
+          final isEnrolled = user != null && course.isEnrolled(user.id);
+          final name = course.courseName.isEmpty
+              ? 'Unnamed Course'
+              : course.courseName;
+          final code =
+              course.courseCode.isEmpty ? 'No Code' : course.courseCode;
+          final description = course.description.isEmpty
+              ? 'No description available.'
+              : course.description;
+          final teacher =
+              course.teacherName.isEmpty ? 'Teacher' : course.teacherName;
 
           return SingleChildScrollView(
             child: Column(
@@ -148,13 +75,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                         child: Row(
                           children: [
                             IconBadge(
-                              icon: _isEnrolled
+                              icon: isEnrolled
                                   ? Icons.verified_rounded
                                   : Icons.school_rounded,
-                              color: _isEnrolled
+                              color: isEnrolled
                                   ? AppColors.success
                                   : AppColors.primary,
-                              backgroundColor: _isEnrolled
+                              backgroundColor: isEnrolled
                                   ? AppColors.successLight
                                   : AppColors.primaryLight,
                               size: 44,
@@ -166,20 +93,20 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    _isEnrolled
+                                    isEnrolled
                                         ? 'Currently Enrolled'
                                         : 'Not Enrolled',
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 14,
-                                      color: _isEnrolled
+                                      color: isEnrolled
                                           ? AppColors.success
                                           : AppColors.textPrimary,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    _isEnrolled
+                                    isEnrolled
                                         ? 'You have access to all course materials'
                                         : 'Enroll to access all materials & tasks',
                                     style: const TextStyle(
@@ -191,11 +118,10 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                               ),
                             ),
                             ElevatedButton(
-                              onPressed: _enrolling
-                                  ? null
-                                  : () => _toggleEnrollment(name),
+                              onPressed: () =>
+                                  _toggleEnrollment(context, name, isEnrolled),
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: _isEnrolled
+                                backgroundColor: isEnrolled
                                     ? AppColors.error
                                     : AppColors.primary,
                                 foregroundColor: AppColors.surface,
@@ -207,22 +133,13 @@ class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                               ),
-                              child: _enrolling
-                                  ? const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: AppColors.surface,
-                                      ),
-                                    )
-                                  : Text(
-                                      _isEnrolled ? 'Unenroll' : 'Enroll',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                      ),
-                                    ),
+                              child: Text(
+                                isEnrolled ? 'Unenroll' : 'Enroll',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
                             ),
                           ],
                         ),

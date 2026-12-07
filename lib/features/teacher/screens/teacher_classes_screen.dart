@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
@@ -8,7 +6,9 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/teacher/screens/add_class_screen.dart';
+import 'package:study_mate/models/class_session.dart';
 
 class TeacherClassesScreen extends StatefulWidget {
   const TeacherClassesScreen({super.key});
@@ -32,12 +32,12 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
       confirmLabel: 'Delete',
       isDestructive: true,
     );
-    if (ok) await SupabaseDatabase.instance.ref('classes/$id').remove();
+    if (ok) AppDataStore.instance.deleteClassSession(id);
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = SupabaseAuthCompat.instance.currentUser;
+    final store = AppDataStore.instance;
 
     return Scaffold(
       backgroundColor: AppColors.teacherBackground,
@@ -58,125 +58,90 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
             gradientColors: AppGradientHeader.teacherGradient,
           ),
           Expanded(
-            child: user == null
-                ? const Center(child: Text('Please log in again.'))
-                : StreamBuilder<DatabaseEvent>(
-                    stream: SupabaseDatabase.instance.ref('classes').onValue,
-                    builder: (context, snap) {
-                      if (snap.hasError) {
-                        return EmptyState(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load',
-                          message: '${snap.error}',
-                          accentColor: AppColors.secondary,
-                        );
-                      }
-                      if (!snap.hasData) {
-                        return const LoadingState(color: AppColors.secondary);
-                      }
+            child: AnimatedBuilder(
+              animation: store,
+              builder: (context, _) {
+                final user = store.currentUser;
+                if (user == null) {
+                  return const Center(child: Text('Please log in again.'));
+                }
 
-                      final raw = snap.data!.snapshot.value;
-                      final all = <Map<String, dynamic>>[];
+                final all = store.classes
+                    .where((c) => c.teacherId == user.id)
+                    .toList();
+                final now = DateTime.now();
 
-                      if (raw is Map) {
-                        raw.forEach((key, value) {
-                          if (value is Map) {
-                            final c = Map<String, dynamic>.from(value);
-                            if (c['teacherId']?.toString() == user.uid) {
-                              c['classId'] = c['classId'] ?? key;
-                              all.add(c);
-                            }
-                          }
-                        });
-                      }
+                final upcoming = all
+                    .where((c) => !c.endAt.isBefore(now))
+                    .toList()
+                  ..sort((a, b) => a.startAt.compareTo(b.startAt));
 
-                      final now = DateTime.now();
-                      int byStart(
-                        Map<String, dynamic> a,
-                        Map<String, dynamic> b,
-                      ) {
-                        final x = DateFormatter.parse(a['startAt']);
-                        final y = DateFormatter.parse(b['startAt']);
-                        if (x == null || y == null) return 0;
-                        return x.compareTo(y);
-                      }
+                final past = all
+                    .where((c) => c.endAt.isBefore(now))
+                    .toList()
+                  ..sort((a, b) => b.startAt.compareTo(a.startAt));
 
-                      final upcoming = all.where((c) {
-                        final e = DateFormatter.parse(c['endAt']);
-                        return e == null || !e.isBefore(now);
-                      }).toList()
-                        ..sort(byStart);
-                      final past = all.where((c) {
-                        final e = DateFormatter.parse(c['endAt']);
-                        return e != null && e.isBefore(now);
-                      }).toList()
-                        ..sort((a, b) => byStart(b, a));
+                final list = _showPast ? past : upcoming;
 
-                      final list = _showPast ? past : upcoming;
-
-                      return Column(
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+                      child: Row(
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
-                            child: Row(
-                              children: [
-                                AppFilterChip(
-                                  label: 'Upcoming (${upcoming.length})',
-                                  selected: !_showPast,
-                                  selectedColor: AppColors.secondary,
-                                  onTap: () =>
-                                      setState(() => _showPast = false),
-                                ),
-                                const SizedBox(width: 10),
-                                AppFilterChip(
-                                  label: 'Past (${past.length})',
-                                  selected: _showPast,
-                                  selectedColor: AppColors.secondary,
-                                  onTap: () => setState(() => _showPast = true),
-                                ),
-                              ],
-                            ),
+                          AppFilterChip(
+                            label: 'Upcoming (${upcoming.length})',
+                            selected: !_showPast,
+                            selectedColor: AppColors.secondary,
+                            onTap: () => setState(() => _showPast = false),
                           ),
-                          Expanded(
-                            child: list.isEmpty
-                                ? EmptyState(
-                                    icon: Icons.calendar_month_rounded,
-                                    title: _showPast
-                                        ? 'No past classes'
-                                        : 'No classes scheduled',
-                                    message: _showPast
-                                        ? 'Finished classes will appear here.'
-                                        : 'Tap "New" to schedule your first class.',
-                                    accentColor: AppColors.secondary,
-                                  )
-                                : ListView.builder(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      20,
-                                      12,
-                                      20,
-                                      90,
-                                    ),
-                                    itemCount: list.length,
-                                    itemBuilder: (context, i) =>
-                                        _card(context, list[i]),
-                                  ),
+                          const SizedBox(width: 10),
+                          AppFilterChip(
+                            label: 'Past (${past.length})',
+                            selected: _showPast,
+                            selectedColor: AppColors.secondary,
+                            onTap: () => setState(() => _showPast = true),
                           ),
                         ],
-                      );
-                    },
-                  ),
+                      ),
+                    ),
+                    Expanded(
+                      child: list.isEmpty
+                          ? EmptyState(
+                              icon: Icons.calendar_month_rounded,
+                              title: _showPast
+                                  ? 'No past classes'
+                                  : 'No classes scheduled',
+                              message: _showPast
+                                  ? 'Finished classes will appear here.'
+                                  : 'Tap "New" to schedule your first class.',
+                              accentColor: AppColors.secondary,
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.fromLTRB(
+                                20,
+                                12,
+                                20,
+                                90,
+                              ),
+                              itemCount: list.length,
+                              itemBuilder: (context, i) =>
+                                  _card(context, list[i]),
+                            ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _card(BuildContext context, Map<String, dynamic> c) {
-    final id = c['classId'].toString();
-    final subject = (c['subject'] ?? 'Class').toString();
-    final room = (c['room'] ?? '').toString();
-    final s = DateFormatter.parse(c['startAt']);
-    final e = DateFormatter.parse(c['endAt']);
+  Widget _card(BuildContext context, ClassSessionModel c) {
+    final subject = c.subject.isEmpty ? 'Class' : c.subject;
+    final room = c.room;
 
     return AppCard(
       borderRadius: 20,
@@ -204,15 +169,15 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
                   ),
                 ),
                 const SizedBox(height: 4),
-                if (s != null)
-                  Text(
-                    '${DateFormatter.dayShort(s)}  •  ${TimeOfDay.fromDateTime(s).format(context)}'
-                    '${e == null ? '' : ' - ${TimeOfDay.fromDateTime(e).format(context)}'}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppColors.textSecondary,
-                    ),
+                Text(
+                  '${DateFormatter.dayShort(c.startAt)}  •  '
+                  '${TimeOfDay.fromDateTime(c.startAt).format(context)} - '
+                  '${TimeOfDay.fromDateTime(c.endAt).format(context)}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
                   ),
+                ),
                 if (room.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
@@ -228,7 +193,7 @@ class _TeacherClassesScreenState extends State<TeacherClassesScreen> {
             ),
           ),
           IconButton(
-            onPressed: () => _confirmDelete(context, id, subject),
+            onPressed: () => _confirmDelete(context, c.id, subject),
             icon: const Icon(
               Icons.delete_outline_rounded,
               color: AppColors.error,

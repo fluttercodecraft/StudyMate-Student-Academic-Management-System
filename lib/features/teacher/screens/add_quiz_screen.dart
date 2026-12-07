@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
@@ -8,8 +6,9 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
+import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
-import 'package:study_mate/services/notification_service.dart';
+import 'package:study_mate/models/quiz.dart';
 
 class _Draft {
   final q = TextEditingController();
@@ -125,53 +124,37 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
       }
     }
 
-    final user = SupabaseAuthCompat.instance.currentUser;
+    final user = AppDataStore.instance.currentUser;
     if (user == null) {
       return UiHelper.showSnackBar(context, 'Please log in again.');
     }
 
     setState(() => _saving = true);
+    await Future<void>.delayed(const Duration(milliseconds: 120));
 
-    try {
-      final course = _courses.firstWhere((c) => c['id'] == _courseId);
-      final ref = SupabaseDatabase.instance.ref('quizzes').push();
+    final course = _courses.firstWhere((c) => c['id'] == _courseId);
+    AppDataStore.instance.addQuiz(
+      title: title,
+      courseId: _courseId!,
+      courseName: course['name'] ?? 'Course',
+      date: _date!,
+      durationMinutes: minutes,
+      teacherId: user.id,
+      questions: _drafts
+          .map(
+            (d) => QuizQuestionModel(
+              question: d.q.text.trim(),
+              options: d.opts.map((c) => c.text.trim()).toList(),
+              correctIndex: d.correct,
+            ),
+          )
+          .toList(),
+    );
 
-      await ref.set({
-        'quizId': ref.key,
-        'title': title,
-        'courseId': _courseId,
-        'courseName': course['name'],
-        'date': _date!.millisecondsSinceEpoch,
-        'durationMinutes': minutes,
-        'questionCount': _drafts.length,
-        'teacherId': user.uid,
-        'createdAt': ServerValue.timestamp,
-        'questions': _drafts
-            .map((d) => {
-                  'question': d.q.text.trim(),
-                  'options': d.opts.map((c) => c.text.trim()).toList(),
-                  'correctIndex': d.correct,
-                })
-            .toList(),
-      });
-
-      NotificationService.broadcastToAudience(
-        department: '',
-        semester: '',
-        title: 'New Quiz: $title',
-        message: 'A new quiz has been posted for ${course['name']}.',
-        type: 'quiz',
-        relatedId: ref.key,
-      );
-
-      if (!mounted) return;
-      UiHelper.showSnackBar(context, 'Quiz created.', isSuccess: true);
-      Navigator.pop(context);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      UiHelper.showSnackBar(context, 'Could not save: $e');
-    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    UiHelper.showSnackBar(context, 'Quiz created.', isSuccess: true);
+    Navigator.pop(context);
   }
 
   @override

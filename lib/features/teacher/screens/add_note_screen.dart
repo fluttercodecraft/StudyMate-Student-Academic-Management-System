@@ -1,10 +1,7 @@
-import 'dart:convert';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:study_mate/core/constants/app_constants.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/file_helper.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
@@ -13,8 +10,8 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
+import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
-import 'package:study_mate/services/notification_service.dart';
 
 class AddNoteScreen extends StatefulWidget {
   const AddNoteScreen({super.key});
@@ -133,75 +130,39 @@ class _AddNoteScreenState extends State<AddNoteScreen> {
       );
     }
 
-    final user = SupabaseAuthCompat.instance.currentUser;
+    final user = AppDataStore.instance.currentUser;
     if (user == null) {
       return UiHelper.showSnackBar(context, 'Please log in again.');
     }
 
     setState(() => _saving = true);
+    await Future<void>.delayed(const Duration(milliseconds: 120));
 
-    try {
-      final course = _courses.firstWhere((c) => c['id'] == _courseId);
-      final nameSnapshot = await SupabaseDatabase.instance
-          .ref('users/${user.uid}/name')
-          .get();
-      final teacherName =
-          nameSnapshot.value?.toString().trim().isNotEmpty == true
-              ? nameSnapshot.value.toString()
-              : (user.displayName ?? 'Teacher');
+    final course = _courses.firstWhere((c) => c['id'] == _courseId);
+    final teacherName = user.name.isNotEmpty ? user.name : 'Teacher';
 
-      final id = SupabaseDatabase.instance.ref('notes').push().key;
-      if (id == null) throw Exception('Could not generate a note ID.');
+    AppDataStore.instance.addNote(
+      title: title,
+      content: content,
+      courseId: _courseId!,
+      courseName: course['name'] ?? 'Course',
+      department: dept,
+      semester: sem,
+      section: section,
+      teacherId: user.id,
+      teacherName: teacherName,
+      fileName: _fileBytes != null ? _fileName : null,
+      fileBytes: _fileBytes,
+    );
 
-      final hasFile = _fileBytes != null;
-      final updates = <String, Object?>{
-        'notes/$id': {
-          'noteId': id,
-          'title': title,
-          'content': content,
-          'courseId': _courseId,
-          'courseName': course['name'],
-          'department': dept,
-          'semester': sem,
-          'section': section,
-          'teacherId': user.uid,
-          'teacherName': teacherName,
-          'createdAt': ServerValue.timestamp,
-          'hasFile': hasFile,
-          if (hasFile) 'fileName': _fileName,
-          if (hasFile) 'fileSize': _fileBytes!.length,
-        },
-        if (hasFile)
-          'noteFiles/$id': {
-            'fileName': _fileName,
-            'size': _fileBytes!.length,
-            'data': base64Encode(_fileBytes!),
-          },
-      };
-
-      await SupabaseDatabase.instance.ref().update(updates);
-      NotificationService.broadcastToAudience(
-        department: dept,
-        semester: sem.toString(),
-        section: section,
-        title: 'New Study Notes: $title',
-        message: 'New notes published for ${course['name']}.',
-        type: 'note',
-        relatedId: id,
-      );
-
-      if (!mounted) return;
-      UiHelper.showSnackBar(
-        context,
-        'Notes posted successfully.',
-        isSuccess: true,
-      );
-      Navigator.pop(context);
-    } catch (e) {
-      if (mounted) UiHelper.showSnackBar(context, 'Could not save notes: $e');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    UiHelper.showSnackBar(
+      context,
+      'Notes posted successfully.',
+      isSuccess: true,
+    );
+    Navigator.pop(context);
   }
 
   @override

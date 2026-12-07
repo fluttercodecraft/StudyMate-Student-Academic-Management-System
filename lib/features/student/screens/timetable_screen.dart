@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/widgets/academic_picker.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/models/class_session.dart';
 
 class TimetableScreen extends StatelessWidget {
   final Map<String, dynamic> profile;
@@ -14,6 +15,8 @@ class TimetableScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = AppDataStore.instance;
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -23,39 +26,23 @@ class TimetableScreen extends StatelessWidget {
             icon: Icons.calendar_month_rounded,
           ),
           Expanded(
-            child: StreamBuilder<DatabaseEvent>(
-              stream: SupabaseDatabase.instance.ref('classes').onValue,
-              builder: (context, snap) {
-                if (snap.hasError) {
-                  return EmptyState(
-                    icon: Icons.error_outline_rounded,
-                    title: 'Unable to load timetable',
-                    message: '${snap.error}',
-                  );
-                }
-                if (!snap.hasData) return const LoadingState();
-
-                final raw = snap.data!.snapshot.value;
+            child: AnimatedBuilder(
+              animation: store,
+              builder: (context, _) {
+                final student = store.currentUser;
                 final now = DateTime.now();
                 final startOfToday = DateTime(now.year, now.month, now.day);
-                final items = <Map<String, dynamic>>[];
 
-                if (raw is Map) {
-                  raw.forEach((_, value) {
-                    if (value is Map) {
-                      final c = Map<String, dynamic>.from(value);
-                      final s = DateFormatter.parse(c['startAt']);
-                      if (s != null &&
-                          !s.isBefore(startOfToday) &&
-                          matchesAcademic(c, profile)) {
-                        items.add(c);
-                      }
-                    }
-                  });
-                }
-
-                items.sort((a, b) => DateFormatter.parse(a['startAt'])!
-                    .compareTo(DateFormatter.parse(b['startAt'])!));
+                final items = store.classes.where((c) {
+                  return !c.startAt.isBefore(startOfToday) &&
+                      matchesAcademicFields(
+                        department: c.department,
+                        semester: c.semester,
+                        section: c.section,
+                        student: student,
+                      );
+                }).toList()
+                  ..sort((a, b) => a.startAt.compareTo(b.startAt));
 
                 if (items.isEmpty) {
                   return const EmptyState(
@@ -66,11 +53,9 @@ class TimetableScreen extends StatelessWidget {
                   );
                 }
 
-                final groups = <String, List<Map<String, dynamic>>>{};
+                final groups = <String, List<ClassSessionModel>>{};
                 for (final c in items) {
-                  final label = DateFormatter.relativeDayLabel(
-                    DateFormatter.parse(c['startAt'])!,
-                  );
+                  final label = DateFormatter.relativeDayLabel(c.startAt);
                   groups.putIfAbsent(label, () => []).add(c);
                 }
 
@@ -95,14 +80,14 @@ class TimetableScreen extends StatelessWidget {
     );
   }
 
-  Widget _classCard(BuildContext context, Map<String, dynamic> c) {
-    final subject = (c['subject'] ?? 'Class').toString();
-    final teacher = (c['teacher'] ?? '').toString();
-    final room = (c['room'] ?? '').toString();
-    final s = DateFormatter.parse(c['startAt'])!;
-    final e = DateFormatter.parse(c['endAt']);
+  Widget _classCard(BuildContext context, ClassSessionModel c) {
+    final subject = c.subject.isEmpty ? 'Class' : c.subject;
+    final teacher = c.teacher;
+    final room = c.room;
+    final s = c.startAt;
+    final e = c.endAt;
     final now = DateTime.now();
-    final live = !s.isAfter(now) && e != null && e.isAfter(now);
+    final live = !s.isAfter(now) && e.isAfter(now);
 
     return AppCard(
       padding: EdgeInsets.zero,
@@ -130,7 +115,7 @@ class TimetableScreen extends StatelessWidget {
                       fontSize: 12.5,
                     ),
                   ),
-                  if (e != null) ...[
+                  if (true) ...[
                     const SizedBox(height: 4),
                     Text(
                       TimeOfDay.fromDateTime(e).format(context),

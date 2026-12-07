@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
@@ -8,36 +6,29 @@ import 'package:study_mate/core/widgets/academic_picker.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/teacher/screens/add_note_screen.dart';
+import 'package:study_mate/models/note_item.dart';
 
 class TeacherNotesScreen extends StatelessWidget {
   const TeacherNotesScreen({super.key});
 
-  Future<void> _delete(BuildContext context, Map<String, dynamic> n) async {
+  Future<void> _delete(BuildContext context, NoteItemModel n) async {
     final ok = await UiHelper.confirmDialog(
       context,
       title: 'Delete notes?',
       message:
-          '"${n['title'] ?? 'Untitled'}" will be removed for all students.',
+          '"${n.title.isEmpty ? 'Untitled' : n.title}" will be removed for all students.',
       confirmLabel: 'Delete',
       isDestructive: true,
     );
     if (!ok) return;
-
-    final id = n['noteId'].toString();
-    try {
-      await SupabaseDatabase.instance.ref().update({
-        'notes/$id': null,
-        'noteFiles/$id': null,
-      });
-    } catch (e) {
-      if (context.mounted) UiHelper.showSnackBar(context, 'Could not delete: $e');
-    }
+    AppDataStore.instance.deleteNote(n.id);
   }
 
   @override
   Widget build(BuildContext context) {
-    final uid = SupabaseAuthCompat.instance.currentUser?.uid;
+    final store = AppDataStore.instance;
 
     return Scaffold(
       backgroundColor: AppColors.teacherBackground,
@@ -58,69 +49,45 @@ class TeacherNotesScreen extends StatelessWidget {
             gradientColors: AppGradientHeader.teacherGradient,
           ),
           Expanded(
-            child: uid == null
-                ? const Center(child: Text('Please log in again.'))
-                : StreamBuilder<DatabaseEvent>(
-                    stream: SupabaseDatabase.instance.ref('notes').onValue,
-                    builder: (context, snap) {
-                      if (snap.hasError) {
-                        return EmptyState(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load notes',
-                          message: '${snap.error}',
-                          accentColor: AppColors.secondary,
-                        );
-                      }
-                      if (!snap.hasData) {
-                        return const LoadingState(color: AppColors.secondary);
-                      }
+            child: AnimatedBuilder(
+              animation: store,
+              builder: (context, _) {
+                final uid = store.currentUser?.id;
+                if (uid == null) {
+                  return const Center(child: Text('Please log in again.'));
+                }
 
-                      final raw = snap.data!.snapshot.value;
-                      final notes = <Map<String, dynamic>>[];
-                      if (raw is Map) {
-                        raw.forEach((key, value) {
-                          if (value is Map &&
-                              value['teacherId']?.toString() == uid) {
-                            final n = Map<String, dynamic>.from(value);
-                            n['noteId'] = n['noteId'] ?? key;
-                            notes.add(n);
-                          }
-                        });
-                      }
-                      notes.sort((a, b) {
-                        final x = DateFormatter.parse(a['createdAt']);
-                        final y = DateFormatter.parse(b['createdAt']);
-                        if (x == null || y == null) return 0;
-                        return y.compareTo(x);
-                      });
+                final notes = store.notes
+                    .where((n) => n.teacherId == uid)
+                    .toList()
+                  ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-                      if (notes.isEmpty) {
-                        return const EmptyState(
-                          icon: Icons.sticky_note_2_rounded,
-                          title: 'No notes posted yet',
-                          message:
-                              'Tap "New Notes" to share learning material with a section.',
-                          accentColor: AppColors.secondary,
-                        );
-                      }
+                if (notes.isEmpty) {
+                  return const EmptyState(
+                    icon: Icons.sticky_note_2_rounded,
+                    title: 'No notes posted yet',
+                    message:
+                        'Tap "New Notes" to share learning material with a section.',
+                    accentColor: AppColors.secondary,
+                  );
+                }
 
-                      return ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 90),
-                        itemCount: notes.length,
-                        itemBuilder: (_, i) => _card(context, notes[i]),
-                      );
-                    },
-                  ),
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(18, 18, 18, 90),
+                  itemCount: notes.length,
+                  itemBuilder: (_, i) => _card(context, notes[i]),
+                );
+              },
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _card(BuildContext context, Map<String, dynamic> n) {
-    final hasFile = n['hasFile'] == true;
-    final content = (n['content'] ?? '').toString();
-    final createdAt = DateFormatter.parse(n['createdAt']);
+  Widget _card(BuildContext context, NoteItemModel n) {
+    final hasFile = n.hasFile;
+    final content = n.content;
 
     return AppCard(
       padding: const EdgeInsets.all(15),
@@ -142,7 +109,7 @@ class TeacherNotesScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  (n['title'] ?? 'Untitled').toString(),
+                  n.title.isEmpty ? 'Untitled' : n.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -153,7 +120,7 @@ class TeacherNotesScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  (n['courseName'] ?? '').toString(),
+                  n.courseName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -179,8 +146,12 @@ class TeacherNotesScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   [
-                    Academic.label(n),
-                    if (createdAt != null) DateFormatter.fullDate(createdAt),
+                    Academic.labelFromValues(
+                      department: n.department,
+                      semester: n.semester,
+                      section: n.section,
+                    ),
+                    DateFormatter.fullDate(n.createdAt),
                     if (hasFile) 'PDF',
                   ].where((e) => e.isNotEmpty).join('  •  '),
                   style: const TextStyle(

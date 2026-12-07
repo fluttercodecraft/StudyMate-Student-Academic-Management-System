@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:study_mate/core/constants/app_constants.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
@@ -10,8 +8,9 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
+import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
-import 'package:study_mate/services/notification_service.dart';
+import 'package:study_mate/models/class_session.dart';
 
 class AddClassScreen extends StatefulWidget {
   const AddClassScreen({super.key});
@@ -123,83 +122,66 @@ class _AddClassScreenState extends State<AddClassScreen> {
       );
     }
 
-    final user = SupabaseAuthCompat.instance.currentUser;
+    final user = AppDataStore.instance.currentUser;
     if (user == null) {
       return UiHelper.showSnackBar(context, 'Please log in again.');
     }
 
     setState(() => _saving = true);
+    await Future<void>.delayed(const Duration(milliseconds: 120));
 
-    try {
-      final course = _courses.firstWhere((c) => c['id'] == _courseId);
-      var teacher = course['teacher'] ?? '';
-      if (teacher.isEmpty) {
-        final n = await SupabaseDatabase.instance
-            .ref('users/${user.uid}/name')
-            .get();
-        teacher = n.value?.toString() ?? user.displayName ?? 'Teacher';
-      }
+    final course = _courses.firstWhere((c) => c['id'] == _courseId);
+    final teacher = (course['teacher'] ?? '').isNotEmpty
+        ? course['teacher']!
+        : (user.name.isNotEmpty ? user.name : 'Teacher');
 
-      final root = SupabaseDatabase.instance.ref();
-      final d = _date!;
-      final updates = <String, Object?>{};
+    final d = _date!;
+    final baseMicros = DateTime.now().microsecondsSinceEpoch;
+    final sessions = <ClassSessionModel>[];
 
-      for (var w = 0; w < _weeks; w++) {
-        final id = root.child('classes').push().key!;
-        final start = DateTime(
-          d.year,
-          d.month,
-          d.day + 7 * w,
-          _start!.hour,
-          _start!.minute,
-        );
-        final end = DateTime(
-          d.year,
-          d.month,
-          d.day + 7 * w,
-          _end!.hour,
-          _end!.minute,
-        );
-
-        updates['classes/$id'] = {
-          'classId': id,
-          'courseId': _courseId,
-          'subject': course['name'],
-          'teacher': teacher,
-          'room': _roomCtrl.text.trim(),
-          'department': dept,
-          'semester': sem,
-          'section': section,
-          'startAt': start.millisecondsSinceEpoch,
-          'endAt': end.millisecondsSinceEpoch,
-          'teacherId': user.uid,
-          'createdAt': ServerValue.timestamp,
-        };
-      }
-
-      await root.update(updates);
-      NotificationService.broadcastToAudience(
-        semester: sem.toString(),
-        department: dept,
-        section: section,
-        title: 'New Class Scheduled: ${course['name']}',
-        message:
-            'A new class session has been scheduled in room ${_roomCtrl.text.trim()}.',
-        type: 'class',
+    for (var w = 0; w < _weeks; w++) {
+      final start = DateTime(
+        d.year,
+        d.month,
+        d.day + 7 * w,
+        _start!.hour,
+        _start!.minute,
+      );
+      final end = DateTime(
+        d.year,
+        d.month,
+        d.day + 7 * w,
+        _end!.hour,
+        _end!.minute,
       );
 
-      if (!mounted) return;
-      UiHelper.showSnackBar(
-        context,
-        _weeks == 1 ? 'Class scheduled.' : '$_weeks weekly classes scheduled.',
-        isSuccess: true,
+      sessions.add(
+        ClassSessionModel(
+          id: 'cls_${baseMicros}_$w',
+          courseId: _courseId!,
+          subject: course['name'] ?? 'Class',
+          teacher: teacher,
+          teacherId: user.id,
+          room: _roomCtrl.text.trim(),
+          department: dept,
+          semester: sem,
+          section: section,
+          startAt: start,
+          endAt: end,
+        ),
       );
-      Navigator.pop(context);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      UiHelper.showSnackBar(context, 'Could not save: $e');
     }
+
+    AppDataStore.instance.addClassSessions(sessions);
+
+    if (!mounted) return;
+    setState(() => _saving = false);
+    UiHelper.showSnackBar(
+      context,
+      _weeks == 1 ? 'Class scheduled.' : '$_weeks weekly classes scheduled.',
+      isSuccess: true,
+    );
+    Navigator.pop(context);
   }
 
   @override

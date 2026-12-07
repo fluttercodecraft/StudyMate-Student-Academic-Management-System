@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:study_mate/features/academics/screens/academic_management_screen.dart';
+import 'package:study_mate/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
 import 'package:study_mate/features/student/screens/notes_screen.dart';
 import 'package:study_mate/features/student/screens/profile_screen.dart';
@@ -39,11 +41,14 @@ class AppRoutes {
         login: (_) => const LoginScreen(),
         studentDashboard: (_) => const StudentDashboardScreen(),
         teacherDashboard: (_) => const TeacherDashboard(),
+        adminDashboard: (_) => const AdminDashboardScreen(),
+        academics: (_) => const AcademicManagementScreen(),
         createCourse: (_) => const AddCourseScreen(),
         teacherCourses: (_) => const MyCoursesScreen(),
         studentNotes: (_) => const NotesScreen(),
         studentProfile: (_) => const StudentProfileScreen(),
         teacherProfile: (_) => const StudentProfileScreen(),
+        adminProfile: (_) => const StudentProfileScreen(),
         teacherAssignments: (_) => const TeacherAssignmentsScreen(),
         teacherNotes: (_) => const TeacherNotesScreen(),
         teacherQuizzes: (_) => const TeacherQuizzesScreen(),

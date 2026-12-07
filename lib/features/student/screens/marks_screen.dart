@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/data/dummy_data.dart';
 
 class MarksScreen extends StatelessWidget {
   const MarksScreen({super.key});
@@ -28,7 +27,7 @@ class MarksScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = SupabaseAuthCompat.instance.currentUser;
+    final store = AppDataStore.instance;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -39,78 +38,48 @@ class MarksScreen extends StatelessWidget {
             icon: Icons.bar_chart_rounded,
           ),
           Expanded(
-            child: user == null
-                ? const Center(child: Text('Please log in again.'))
-                : StreamBuilder<DatabaseEvent>(
-                    stream: SupabaseDatabase.instance.ref('marks').onValue,
-                    builder: (context, snap) {
-                      if (snap.hasError) {
-                        return EmptyState(
-                          icon: Icons.error_outline_rounded,
-                          title: 'Unable to load marks',
-                          message: '${snap.error}',
-                        );
-                      }
-                      if (!snap.hasData) return const LoadingState();
+            child: AnimatedBuilder(
+              animation: store,
+              builder: (context, _) {
+                final user = store.currentUser;
+                if (user == null) {
+                  return const Center(child: Text('Please log in again.'));
+                }
 
-                      final raw = snap.data!.snapshot.value;
-                      final results = <Map<String, dynamic>>[];
+                final results = <Map<String, dynamic>>[];
+                for (final sheet in store.markSheets) {
+                  final mine = sheet.records[user.id];
+                  if (mine != null && sheet.totalMarks > 0) {
+                    results.add({
+                      'course': sheet.courseName,
+                      'type': sheet.type,
+                      'title': sheet.title,
+                      'obtained': mine.obtained,
+                      'total': sheet.totalMarks,
+                      'updatedAt': sheet.updatedAt,
+                    });
+                  }
+                }
 
-                      if (raw is Map) {
-                        raw.forEach((_, sheet) {
-                          if (sheet is Map &&
-                              sheet['records'] is Map &&
-                              (sheet['records'] as Map)[user.uid] is Map) {
-                            final mine =
-                                (sheet['records'] as Map)[user.uid] as Map;
-                            final obtained = mine['obtained'];
-                            final total =
-                                sheet['totalMarks'] ?? sheet['total_marks'];
-                            final oNum = obtained is num
-                                ? obtained
-                                : num.tryParse(obtained.toString());
-                            final tNum = total is num
-                                ? total
-                                : num.tryParse(total.toString());
+                if (results.isEmpty) {
+                  return const EmptyState(
+                    icon: Icons.bar_chart_rounded,
+                    title: 'No marks yet',
+                    message:
+                        'Your results will appear here once your teachers enter them.',
+                  );
+                }
 
-                            if (oNum != null && tNum != null && tNum > 0) {
-                              results.add({
-                                'course': (sheet['courseName'] ??
-                                        sheet['course_name'] ??
-                                        'Course')
-                                    .toString(),
-                                'type':
-                                    (sheet['type'] ?? 'Assessment').toString(),
-                                'title': (sheet['title'] ?? '').toString(),
-                                'obtained': oNum,
-                                'total': tNum,
-                                'updatedAt':
-                                    sheet['updatedAt'] ?? sheet['updated_at'],
-                              });
-                            }
-                          }
-                        });
-                      }
+                results.sort((a, b) {
+                  final x = DateFormatter.parse(a['updatedAt']);
+                  final y = DateFormatter.parse(b['updatedAt']);
+                  if (x == null || y == null) return 0;
+                  return y.compareTo(x);
+                });
 
-                      if (results.isEmpty) {
-                        return const EmptyState(
-                          icon: Icons.bar_chart_rounded,
-                          title: 'No marks yet',
-                          message:
-                              'Your results will appear here once your teachers enter them.',
-                        );
-                      }
-
-                      results.sort((a, b) {
-                        final x = DateFormatter.parse(a['updatedAt']);
-                        final y = DateFormatter.parse(b['updatedAt']);
-                        if (x == null || y == null) return 0;
-                        return y.compareTo(x);
-                      });
-
-                      return _content(results);
-                    },
-                  ),
+                return _content(results);
+              },
+            ),
           ),
         ],
       ),

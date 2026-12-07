@@ -1,17 +1,17 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/models/quiz.dart';
 
 /// Timed multiple-choice quiz runner extracted from [QuizzesScreen].
 class QuizPlayScreen extends StatefulWidget {
-  final Map<String, dynamic> quiz;
+  final QuizModel quiz;
 
   const QuizPlayScreen({super.key, required this.quiz});
 
@@ -20,7 +20,7 @@ class QuizPlayScreen extends StatefulWidget {
 }
 
 class _QuizPlayScreenState extends State<QuizPlayScreen> {
-  late final List<Map<String, dynamic>> _questions;
+  late final List<QuizQuestionModel> _questions;
   late final List<int?> _answers;
   late int _secondsLeft;
 
@@ -34,22 +34,11 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
   void initState() {
     super.initState();
 
-    final raw = widget.quiz['questions'];
-    _questions = [];
-    if (raw is List) {
-      for (final q in raw) {
-        if (q is Map) _questions.add(Map<String, dynamic>.from(q));
-      }
-    } else if (raw is Map) {
-      for (final q in raw.values) {
-        if (q is Map) _questions.add(Map<String, dynamic>.from(q));
-      }
-    }
-
+    _questions = widget.quiz.questions;
     _answers = List<int?>.filled(_questions.length, null);
 
-    final minutes = widget.quiz['durationMinutes'];
-    _secondsLeft = (minutes is int && minutes > 0 ? minutes : 10) * 60;
+    final minutes = widget.quiz.durationMinutes;
+    _secondsLeft = (minutes > 0 ? minutes : 10) * 60;
 
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
@@ -81,7 +70,7 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
 
     var score = 0;
     for (var i = 0; i < _questions.length; i++) {
-      if (_answers[i] != null && _answers[i] == _questions[i]['correctIndex']) {
+      if (_answers[i] != null && _answers[i] == _questions[i].correctIndex) {
         score++;
       }
     }
@@ -91,20 +80,14 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
       _saving = true;
     });
 
-    try {
-      final uid = SupabaseAuthCompat.instance.currentUser?.uid;
-      final quizId = widget.quiz['quizId'];
-      if (uid != null) {
-        await SupabaseDatabase.instance.ref('quizResults/$quizId/$uid').set({
-          'score': score,
-          'total': _questions.length,
-          'submittedAt': ServerValue.timestamp,
-        });
-      }
-    } catch (e) {
-      if (mounted) {
-        UiHelper.showSnackBar(context, 'Could not save your result: $e');
-      }
+    final uid = AppDataStore.instance.currentUser?.id;
+    if (uid != null) {
+      AppDataStore.instance.submitQuizResult(
+        quizId: widget.quiz.id,
+        studentId: uid,
+        score: score,
+        total: _questions.length,
+      );
     }
 
     if (!mounted) return;
@@ -178,14 +161,14 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
 
   Widget _questionView() {
     final q = _questions[_index];
-    final options = (q['options'] is List) ? List.from(q['options']) : [];
+    final options = q.options;
     final isLast = _index == _questions.length - 1;
     final lowTime = _secondsLeft <= 60;
 
     return Column(
       children: [
         AppGradientHeader(
-          title: (widget.quiz['title'] ?? 'Quiz').toString(),
+          title: widget.quiz.title.isEmpty ? 'Quiz' : widget.quiz.title,
           trailing: Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             decoration: BoxDecoration(
@@ -255,7 +238,7 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
                   child: SizedBox(
                     width: double.infinity,
                     child: Text(
-                      (q['question'] ?? '').toString(),
+                      q.question,
                       style: const TextStyle(
                         fontSize: 16.5,
                         fontWeight: FontWeight.w700,
@@ -411,7 +394,7 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'You scored $percent% on ${(widget.quiz['title'] ?? 'this quiz')}.',
+                'You scored $percent% on ${widget.quiz.title.isEmpty ? 'this quiz' : widget.quiz.title}.',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: AppColors.textSecondary,

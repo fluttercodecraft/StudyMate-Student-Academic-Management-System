@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
+import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:study_mate/features/auth/screens/forgot_password_screen.dart';
 import 'package:study_mate/features/auth/screens/register_screen.dart';
 import 'package:study_mate/features/student/screens/student_dashboard_screen.dart';
@@ -39,109 +39,41 @@ class _LoginScreenState extends State<LoginScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _loading = true);
 
-    try {
-      final email = _emailController.text.trim().toLowerCase();
-      final password = _passwordController.text;
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    final email = _emailController.text.trim().toLowerCase();
+    final password = _passwordController.text;
 
-      final userCredential = await SupabaseAuthCompat.instance
-          .signInWithEmailAndPassword(email: email, password: password);
+    final user = AppDataStore.instance.loginWithCredentials(email, password);
+    if (!mounted) return;
+    setState(() => _loading = false);
 
-      final user = userCredential.user;
-      if (user == null) {
-        if (mounted) {
-          UiHelper.showSnackBar(
-            context,
-            'Unable to login. Please try again.',
-            isSuccess: false,
-          );
-        }
-        return;
-      }
-
-      final snapshot =
-          await SupabaseDatabase.instance.ref('users/${user.uid}').get();
-
-      if (!snapshot.exists || snapshot.value is! Map) {
-        if (mounted) {
-          UiHelper.showSnackBar(
-            context,
-            'User profile not found. Please register or contact support.',
-            isSuccess: false,
-          );
-        }
-        await SupabaseAuthCompat.instance.signOut();
-        return;
-      }
-
-      final userData = Map<String, dynamic>.from(snapshot.value as Map);
-      final role =
-          userData['role']?.toString().trim().toLowerCase() ?? 'student';
-
-      if (!mounted) return;
-      _navigateForRole(role);
-    } on AuthException catch (e) {
-      if (mounted) {
-        UiHelper.showSnackBar(
-          context,
-          _friendlyAuthError(e.message),
-          isSuccess: false,
-        );
-      }
-    } catch (e) {
-      debugPrint('Login error: $e');
-      if (!mounted) return;
-      final errStr = e.toString().toLowerCase();
-      final isNetwork = errStr.contains('socket') ||
-          errStr.contains('network') ||
-          errStr.contains('clientexception') ||
-          errStr.contains('failed host lookup') ||
-          errStr.contains('connection');
+    if (user == null) {
       UiHelper.showSnackBar(
         context,
-        isNetwork
-            ? 'Network error. Please check your internet connection.'
-            : 'An unexpected error occurred. Please try again.',
+        'Invalid email or password. Use demo login below or register an account.',
         isSuccess: false,
       );
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      return;
     }
+
+    _navigateForRole(user.role);
   }
 
-  String _friendlyAuthError(String raw) {
-    final msg = raw.toLowerCase();
-    if (msg.contains('invalid login credentials') ||
-        msg.contains('invalid credentials') ||
-        msg.contains('invalid password') ||
-        msg.contains('invalid email or password')) {
-      return 'Invalid email or password. Please try again.';
-    }
-    if (msg.contains('email not confirmed') ||
-        msg.contains('not confirmed') ||
-        msg.contains('unconfirmed')) {
-      return 'Your email is not confirmed. Please check your inbox to verify your account.';
-    }
-    if (msg.contains('user not found') || msg.contains('no user found')) {
-      return 'No account found with this email.';
-    }
-    if (msg.contains('too many requests') || msg.contains('rate limit')) {
-      return 'Too many attempts. Please try again in a few minutes.';
-    }
-    if (msg.contains('network') ||
-        msg.contains('connection') ||
-        msg.contains('timeout') ||
-        msg.contains('socket') ||
-        msg.contains('failed host lookup')) {
-      return 'Network error. Please check your internet connection.';
-    }
-    return raw.trim().isNotEmpty
-        ? raw.trim()
-        : 'Login failed. Please check your credentials and try again.';
+  void _loginDemo(String role) {
+    final store = AppDataStore.instance;
+    final user = switch (role) {
+      'teacher' => store.loginAsDemoTeacher(),
+      'admin' => store.loginAsDemoAdmin(),
+      _ => store.loginAsDemoStudent(),
+    };
+    _navigateForRole(user.role);
   }
 
   void _navigateForRole(String role) {
-    final Widget destination = switch (role) {
-      'teacher' || 'admin' || 'administrator' => const TeacherDashboard(),
+    final normalized = role.trim().toLowerCase();
+    final Widget destination = switch (normalized) {
+      'admin' || 'administrator' => const AdminDashboardScreen(),
+      'teacher' => const TeacherDashboard(),
       _ => const StudentDashboardScreen(),
     };
     Navigator.pushReplacement(
@@ -321,7 +253,58 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 18),
+                    AppCard(
+                      padding: const EdgeInsets.all(18),
+                      borderRadius: 20,
+                      borderColor: AppColors.border,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'Quick Demo Login',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textDark,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Explore role dashboards directly in frontend mode',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          _DemoLoginButton(
+                            label: 'Login as Student',
+                            subtitle: 'student@studymate.edu',
+                            icon: Icons.school_outlined,
+                            color: AppColors.primary,
+                            onTap: () => _loginDemo('student'),
+                          ),
+                          const SizedBox(height: 8),
+                          _DemoLoginButton(
+                            label: 'Login as Teacher',
+                            subtitle: 'teacher@studymate.edu',
+                            icon: Icons.co_present_outlined,
+                            color: AppColors.secondary,
+                            onTap: () => _loginDemo('teacher'),
+                          ),
+                          const SizedBox(height: 8),
+                          _DemoLoginButton(
+                            label: 'Login as Administrator',
+                            subtitle: 'admin@studymate.edu',
+                            icon: Icons.admin_panel_settings_outlined,
+                            color: AppColors.adminPrimary,
+                            onTap: () => _loginDemo('admin'),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     Center(
                       child: Wrap(
                         alignment: WrapAlignment.center,
@@ -359,6 +342,65 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _DemoLoginButton extends StatelessWidget {
+  final String label;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _DemoLoginButton({
+    required this.label,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: color.withValues(alpha: 0.35)),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        backgroundColor: color.withValues(alpha: 0.04),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.arrow_forward_ios_rounded, size: 14, color: color),
+        ],
       ),
     );
   }

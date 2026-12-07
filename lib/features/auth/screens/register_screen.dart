@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:study_mate/core/constants/app_constants.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
 import 'package:study_mate/core/widgets/academic_picker.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_dropdown.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
+import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
 import 'package:study_mate/features/student/screens/student_dashboard_screen.dart';
 import 'package:study_mate/features/teacher/screens/teacher_dashboard_screen.dart';
@@ -36,8 +37,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Color get _accent => _isStudent ? AppColors.primary : AppColors.secondary;
 
-  SupabaseClient get _supabase => Supabase.instance.client;
-
   @override
   void dispose() {
     _nameCtrl.dispose();
@@ -46,29 +45,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _confirmCtrl.dispose();
     _subjectCtrl.dispose();
     super.dispose();
-  }
-
-  String _authMessage(AuthException e) {
-    final message = e.message.toLowerCase();
-
-    if (message.contains('already registered') ||
-        message.contains('already exists') ||
-        message.contains('user already')) {
-      return 'This email is already registered. Please log in.';
-    }
-    if (message.contains('invalid') && message.contains('email')) {
-      return 'Please enter a valid email address.';
-    }
-    if (message.contains('password') &&
-        (message.contains('weak') || message.contains('short'))) {
-      return 'Your password is too weak. Use a stronger password.';
-    }
-    if (message.contains('network') ||
-        message.contains('socket') ||
-        message.contains('connection')) {
-      return 'Network error. Please check your internet connection.';
-    }
-    return e.message;
   }
 
   Future<void> _register() async {
@@ -91,59 +67,33 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final isStudent = _isStudent;
     final name = _nameCtrl.text.trim();
     final email = _emailCtrl.text.trim().toLowerCase();
-    final role = isStudent ? 'student' : 'teacher';
-
-    final metadata = <String, dynamic>{
-      'name': name,
-      'role': role,
-      'department': _dept!,
-      if (isStudent) 'semester': _sem.toString(),
-      if (isStudent) 'section': _section,
-      if (!isStudent && _subjectCtrl.text.trim().isNotEmpty)
-        'subject': _subjectCtrl.text.trim(),
-    };
+    final role =
+        isStudent ? AppConstants.roleStudent : AppConstants.roleTeacher;
 
     setState(() => _loading = true);
 
     try {
-      final response = await _supabase.auth.signUp(
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      AppDataStore.instance.registerUser(
+        name: name,
         email: email,
         password: _passCtrl.text,
-        data: metadata,
+        role: role,
+        department: _dept!,
+        semester: isStudent ? _sem : null,
+        section: isStudent ? _section : null,
+        subject: !isStudent && _subjectCtrl.text.trim().isNotEmpty
+            ? _subjectCtrl.text.trim()
+            : null,
       );
 
       if (!mounted) return;
-      if (response.user == null) {
-        UiHelper.showSnackBar(
-          context,
-          'Account creation failed. Please try again.',
-          isSuccess: false,
-        );
-        return;
-      }
-
-      if (response.session == null) {
-        UiHelper.showSnackBar(
-          context,
-          'Account created successfully! Please verify your email and then log in.',
-          isSuccess: true,
-        );
-        await Future.delayed(const Duration(milliseconds: 1200));
-        if (!mounted) return;
-        Navigator.pushAndRemoveUntil(
-          context,
-          MaterialPageRoute(builder: (_) => const LoginScreen()),
-          (_) => false,
-        );
-        return;
-      }
-
       UiHelper.showSnackBar(
         context,
         'Account created successfully!',
         isSuccess: true,
       );
-      await Future.delayed(const Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 300));
       if (!mounted) return;
 
       Navigator.pushAndRemoveUntil(
@@ -155,8 +105,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
         (_) => false,
       );
-    } on AuthException catch (e) {
-      if (mounted) UiHelper.showSnackBar(context, _authMessage(e));
+    } on ArgumentError catch (e) {
+      if (mounted) UiHelper.showSnackBar(context, e.message.toString());
     } catch (e) {
       if (mounted) UiHelper.showSnackBar(context, 'Registration failed: $e');
     } finally {

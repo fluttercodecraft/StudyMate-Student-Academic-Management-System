@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
+import 'package:study_mate/data/department_data.dart';
+import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/features/academics/screens/academic_management_screen.dart';
+import 'package:study_mate/features/auth/screens/login_screen.dart';
 import 'package:study_mate/features/student/screens/notifications_screen.dart';
 import 'package:study_mate/features/teacher/screens/add_assignment_screen.dart';
 import 'package:study_mate/features/teacher/screens/add_class_screen.dart';
@@ -15,6 +17,7 @@ import 'package:study_mate/features/teacher/screens/teacher_classes_screen.dart'
 import 'package:study_mate/features/teacher/screens/teacher_marks_screen.dart';
 import 'package:study_mate/features/teacher/screens/teacher_notes_screen.dart';
 import 'package:study_mate/features/teacher/screens/teacher_quizzes_screen.dart';
+import 'package:study_mate/models/user_model.dart';
 import 'package:study_mate/navigation/app_routes.dart';
 
 class TeacherDashboard extends StatelessWidget {
@@ -24,34 +27,42 @@ class TeacherDashboard extends StatelessWidget {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
+  void _signOut(BuildContext context) {
+    AppDataStore.instance.logout();
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final user = SupabaseAuthCompat.instance.currentUser;
+    final store = AppDataStore.instance;
 
-    if (user == null) {
-      return const Scaffold(body: Center(child: Text('Please log in again.')));
-    }
+    return AnimatedBuilder(
+      animation: Listenable.merge([store, DepartmentData.instance]),
+      builder: (context, _) {
+        final user = store.currentUser;
+        if (user == null) {
+          return const Scaffold(
+            body: Center(child: Text('Please log in again.')),
+          );
+        }
 
-    return StreamBuilder<DatabaseEvent>(
-      stream: SupabaseDatabase.instance.ref('users/${user.uid}').onValue,
-      builder: (context, userSnapshot) {
-        final raw = userSnapshot.data?.snapshot.value;
-        final data =
-            raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
-        final teacherName =
-            (data['name'] ?? user.displayName ?? 'Teacher').toString();
+        final teacherName = user.name.isEmpty ? 'Teacher' : user.name;
 
         return Scaffold(
           backgroundColor: AppColors.teacherBackground,
           body: SingleChildScrollView(
             child: Column(
               children: [
-                _header(context, teacherName),
+                _header(context, user, teacherName),
                 Transform.translate(
                   offset: const Offset(0, -36),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: _statsStrip(user.uid),
+                    child: _statsStrip(store, user.id),
                   ),
                 ),
                 Padding(
@@ -82,7 +93,10 @@ class TeacherDashboard extends StatelessWidget {
     );
   }
 
-  Widget _header(BuildContext context, String teacherName) {
+  Widget _header(BuildContext context, UserModel user, String teacherName) {
+    final photoBytes = user.photoBytes;
+    final hasPhoto = photoBytes != null && photoBytes.isNotEmpty;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(22, 0, 22, 72),
@@ -111,13 +125,17 @@ class TeacherDashboard extends StatelessWidget {
                       context,
                       AppRoutes.teacherProfile,
                     ),
-                    child: const CircleAvatar(
+                    child: CircleAvatar(
                       radius: 23,
                       backgroundColor: AppColors.surface,
-                      child: Icon(
-                        Icons.person_rounded,
-                        color: AppColors.teacherDark,
-                      ),
+                      backgroundImage:
+                          hasPhoto ? MemoryImage(photoBytes) : null,
+                      child: !hasPhoto
+                          ? const Icon(
+                              Icons.person_rounded,
+                              color: AppColors.teacherDark,
+                            )
+                          : null,
                     ),
                   ),
                   const Spacer(),
@@ -127,10 +145,26 @@ class TeacherDashboard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: IconButton(
+                      tooltip: 'Notifications',
                       onPressed: () =>
                           _open(context, const NotificationsScreen()),
                       icon: const Icon(
                         Icons.notifications_none_rounded,
+                        color: AppColors.surface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white12,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: IconButton(
+                      tooltip: 'Log out',
+                      onPressed: () => _signOut(context),
+                      icon: const Icon(
+                        Icons.logout_rounded,
                         color: AppColors.surface,
                       ),
                     ),
@@ -165,7 +199,12 @@ class TeacherDashboard extends StatelessWidget {
     );
   }
 
-  Widget _statsStrip(String teacherId) {
+  Widget _statsStrip(AppDataStore store, String teacherId) {
+    final courseCount = store.coursesForTeacher(teacherId).length;
+    final studentCount = store.students.length;
+    final assignmentCount =
+        store.assignments.where((a) => a.teacherId == teacherId).length;
+
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 18),
       decoration: BoxDecoration(
@@ -181,49 +220,13 @@ class TeacherDashboard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _streamCount(
-            node: 'courses',
-            label: 'Courses',
-            color: AppColors.secondary,
-            predicate: (v) => v['teacherId']?.toString() == teacherId,
-          ),
+          _stat('Courses', '$courseCount', AppColors.secondary),
           _divider(),
-          _streamCount(
-            node: 'users',
-            label: 'Students',
-            color: AppColors.teal,
-            predicate: (v) => v['role']?.toString().toLowerCase() == 'student',
-          ),
+          _stat('Students', '$studentCount', AppColors.teal),
           _divider(),
-          _streamCount(
-            node: 'assignments',
-            label: 'Assignments',
-            color: AppColors.coral,
-            predicate: (v) => v['teacherId']?.toString() == teacherId,
-          ),
+          _stat('Assignments', '$assignmentCount', AppColors.coral),
         ],
       ),
-    );
-  }
-
-  Widget _streamCount({
-    required String node,
-    required String label,
-    required Color color,
-    required bool Function(Map<dynamic, dynamic>) predicate,
-  }) {
-    return StreamBuilder<DatabaseEvent>(
-      stream: SupabaseDatabase.instance.ref(node).onValue,
-      builder: (_, snapshot) {
-        var count = 0;
-        final v = snapshot.data?.snapshot.value;
-        if (v is Map) {
-          for (final item in v.values) {
-            if (item is Map && predicate(item)) count++;
-          }
-        }
-        return _stat(label, '$count', color);
-      },
     );
   }
 
@@ -415,6 +418,16 @@ class TeacherDashboard extends StatelessWidget {
         subtitle: 'Upload learning material',
         color: AppColors.teal,
         onTap: () => _open(context, const TeacherNotesScreen()),
+      ),
+      (
+        icon: Icons.account_balance_rounded,
+        title: 'Departments & Subjects',
+        subtitle: 'Browse department semesters and subjects',
+        color: AppColors.adminPrimary,
+        onTap: () => _open(
+          context,
+          const AcademicManagementScreen(canManageOverride: false),
+        ),
       ),
     ];
 

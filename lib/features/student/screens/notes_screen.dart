@@ -1,12 +1,9 @@
-import 'dart:convert';
 import 'dart:io' show File;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart' show OpenFilex, ResultType;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfx/pdfx.dart';
-import 'package:study_mate/core/services/supabase_auth_compat.dart';
-import 'package:study_mate/core/services/supabase_database.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/utils/file_helper.dart';
@@ -16,6 +13,9 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
+import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/models/note_item.dart';
+import 'package:study_mate/models/user_model.dart';
 
 class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key});
@@ -28,23 +28,22 @@ class _NotesScreenState extends State<NotesScreen> {
   String _query = '';
   String? _openingId;
 
-  Future<void> _openPdf(Map<String, dynamic> note) async {
-    final id = note['noteId'].toString();
-    setState(() => _openingId = id);
+  Future<void> _openPdf(NoteItemModel note) async {
+    final bytes = note.fileBytes;
+    if (bytes == null || bytes.isEmpty) {
+      if (mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Demo sample attachment "${note.fileName ?? 'file.pdf'}" has no embedded PDF bytes. Upload a real PDF in Teacher Notes to preview it here.',
+        );
+      }
+      return;
+    }
+
+    setState(() => _openingId = note.id);
 
     try {
-      final snap =
-          await SupabaseDatabase.instance.ref('noteFiles/$id/data').get();
-      final b64 = snap.value?.toString();
-      if (b64 == null || b64.isEmpty) {
-        if (mounted) {
-          UiHelper.showSnackBar(context, 'This file is no longer available.');
-        }
-        return;
-      }
-
       if (kIsWeb) {
-        final bytes = base64Decode(b64);
         final pdfDoc = await PdfDocument.openData(bytes);
         if (!mounted) return;
         showDialog(
@@ -74,7 +73,7 @@ class _NotesScreenState extends State<NotesScreen> {
                         children: [
                           Expanded(
                             child: Text(
-                              note['title']?.toString() ?? 'Note PDF',
+                              note.title.isEmpty ? 'Note PDF' : note.title,
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,
@@ -101,10 +100,10 @@ class _NotesScreenState extends State<NotesScreen> {
       }
 
       final dir = await getTemporaryDirectory();
-      final rawName = (note['fileName'] ?? '$id.pdf').toString();
+      final rawName = note.fileName ?? '${note.id}.pdf';
       final safeName = rawName.replaceAll(RegExp(r'[^\w.\- ]'), '_');
       final file = File('${dir.path}/$safeName');
-      await file.writeAsBytes(base64Decode(b64), flush: true);
+      await file.writeAsBytes(bytes, flush: true);
 
       final result = await OpenFilex.open(file.path);
       if (result.type != ResultType.done && mounted) {
@@ -122,7 +121,7 @@ class _NotesScreenState extends State<NotesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = SupabaseAuthCompat.instance.currentUser;
+    final store = AppDataStore.instance;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -155,133 +154,102 @@ class _NotesScreenState extends State<NotesScreen> {
             ),
           ),
           Expanded(
-            child: user == null
-                ? const EmptyState(
+            child: AnimatedBuilder(
+              animation: store,
+              builder: (context, _) {
+                final user = store.currentUser;
+                if (user == null) {
+                  return const EmptyState(
                     icon: Icons.lock_outline_rounded,
                     title: 'Please log in again',
                     message: 'Your session has expired.',
-                  )
-                : StreamBuilder<DatabaseEvent>(
-                    stream: SupabaseDatabase.instance
-                        .ref('users/${user.uid}')
-                        .onValue,
-                    builder: (context, profileSnap) {
-                      if (!profileSnap.hasData) return const LoadingState();
-                      final raw = profileSnap.data!.snapshot.value;
-                      final profile = raw is Map
-                          ? Map<String, dynamic>.from(raw)
-                          : <String, dynamic>{};
+                  );
+                }
 
-                      if (!hasAcademicProfile(profile)) {
-                        return const EmptyState(
-                          icon: Icons.info_outline_rounded,
-                          title: 'Complete your profile',
-                          message:
-                              'Add your department, semester and section on the dashboard to see your notes.',
-                        );
-                      }
-                      return _notesList(profile);
-                    },
-                  ),
+                if (!hasAcademicUser(user)) {
+                  return const EmptyState(
+                    icon: Icons.info_outline_rounded,
+                    title: 'Complete your profile',
+                    message:
+                        'Add your department, semester and section on the dashboard to see your notes.',
+                  );
+                }
+
+                return _notesList(store, user);
+              },
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _notesList(Map<String, dynamic> profile) {
-    return StreamBuilder<DatabaseEvent>(
-      stream: SupabaseDatabase.instance.ref('notes').onValue,
-      builder: (context, snap) {
-        if (snap.hasError) {
-          return EmptyState(
-            icon: Icons.error_outline_rounded,
-            title: 'Unable to load notes',
-            message: '${snap.error}',
-          );
-        }
-        if (!snap.hasData) return const LoadingState();
+  Widget _notesList(AppDataStore store, UserModel user) {
+    final notes = store.notes
+        .where(
+          (n) => matchesAcademicFields(
+            department: n.department,
+            semester: n.semester,
+            section: n.section,
+            student: user,
+          ),
+        )
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
-        final raw = snap.data!.snapshot.value;
-        final notes = <Map<String, dynamic>>[];
-        if (raw is Map) {
-          raw.forEach((key, value) {
-            if (value is Map) {
-              final n = Map<String, dynamic>.from(value);
-              n['noteId'] = n['noteId'] ?? key;
-              if (matchesAcademic(n, profile)) notes.add(n);
-            }
-          });
-        }
+    final q = _query.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? notes
+        : notes.where((n) {
+            return n.title.toLowerCase().contains(q) ||
+                n.courseName.toLowerCase().contains(q) ||
+                n.teacherName.toLowerCase().contains(q);
+          }).toList();
 
-        notes.sort((a, b) {
-          final x = DateFormatter.parse(a['createdAt']);
-          final y = DateFormatter.parse(b['createdAt']);
-          if (x == null || y == null) return 0;
-          return y.compareTo(x);
-        });
+    if (notes.isEmpty) {
+      return const EmptyState(
+        icon: Icons.sticky_note_2_rounded,
+        title: 'No notes yet',
+        message: 'Notes your teachers post for your section will appear here.',
+      );
+    }
 
-        final q = _query.trim().toLowerCase();
-        final filtered = q.isEmpty
-            ? notes
-            : notes.where((n) {
-                return (n['title'] ?? '').toString().toLowerCase().contains(q) ||
-                    (n['courseName'] ?? '')
-                        .toString()
-                        .toLowerCase()
-                        .contains(q) ||
-                    (n['teacherName'] ?? '')
-                        .toString()
-                        .toLowerCase()
-                        .contains(q);
-              }).toList();
-
-        if (notes.isEmpty) {
-          return const EmptyState(
-            icon: Icons.sticky_note_2_rounded,
-            title: 'No notes yet',
-            message: 'Notes your teachers post for your section will appear here.',
-          );
-        }
-
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                '${filtered.length} note${filtered.length == 1 ? '' : 's'}',
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Text(
+            '${filtered.length} note${filtered.length == 1 ? '' : 's'}',
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
             ),
-            if (filtered.isEmpty)
-              const Padding(
-                padding: EdgeInsets.only(top: 40),
-                child: EmptyState(
-                  icon: Icons.search_off_rounded,
-                  title: 'No matches',
-                  message: 'Try a different title, course or teacher.',
-                ),
-              )
-            else
-              ...filtered.map(_noteCard),
-          ],
-        );
-      },
+          ),
+        ),
+        if (filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 40),
+            child: EmptyState(
+              icon: Icons.search_off_rounded,
+              title: 'No matches',
+              message: 'Try a different title, course or teacher.',
+            ),
+          )
+        else
+          ...filtered.map(_noteCard),
+      ],
     );
   }
 
-  Widget _noteCard(Map<String, dynamic> n) {
-    final title = (n['title'] ?? 'Untitled').toString();
-    final course = (n['courseName'] ?? '').toString();
-    final teacher = (n['teacherName'] ?? '').toString();
-    final content = (n['content'] ?? '').toString();
-    final hasFile = n['hasFile'] == true;
-    final createdAt = DateFormatter.parse(n['createdAt']);
+  Widget _noteCard(NoteItemModel n) {
+    final title = n.title.isEmpty ? 'Untitled' : n.title;
+    final course = n.courseName;
+    final teacher = n.teacherName;
+    final content = n.content;
+    final hasFile = n.hasFile;
+    final createdAt = n.createdAt;
 
     return AppCard(
       padding: const EdgeInsets.all(15),
@@ -343,7 +311,7 @@ class _NotesScreenState extends State<NotesScreen> {
                 Text(
                   [
                     if (teacher.isNotEmpty) teacher,
-                    if (createdAt != null) DateFormatter.fullDate(createdAt),
+                    DateFormatter.fullDate(createdAt),
                     if (hasFile) 'PDF attached',
                   ].join('  •  '),
                   style: const TextStyle(
@@ -359,15 +327,15 @@ class _NotesScreenState extends State<NotesScreen> {
     );
   }
 
-  void _showNote(Map<String, dynamic> n) {
-    final title = (n['title'] ?? 'Untitled').toString();
-    final course = (n['courseName'] ?? '').toString();
-    final teacher = (n['teacherName'] ?? '').toString();
-    final content = (n['content'] ?? '').toString();
-    final hasFile = n['hasFile'] == true;
-    final fileName = (n['fileName'] ?? 'document.pdf').toString();
-    final size = n['fileSize'];
-    final createdAt = DateFormatter.parse(n['createdAt']);
+  void _showNote(NoteItemModel n) {
+    final title = n.title.isEmpty ? 'Untitled' : n.title;
+    final course = n.courseName;
+    final teacher = n.teacherName;
+    final content = n.content;
+    final hasFile = n.hasFile;
+    final fileName = n.fileName ?? 'document.pdf';
+    final size = n.fileSize;
+    final createdAt = n.createdAt;
 
     showModalBottomSheet(
       context: context,
@@ -420,7 +388,7 @@ class _NotesScreenState extends State<NotesScreen> {
               Text(
                 [
                   if (teacher.isNotEmpty) teacher,
-                  if (createdAt != null) DateFormatter.fullDate(createdAt),
+                  DateFormatter.fullDate(createdAt),
                 ].join('  •  '),
                 style: const TextStyle(
                   color: AppColors.textSecondary,
@@ -485,7 +453,7 @@ class _NotesScreenState extends State<NotesScreen> {
                   icon: Icons.open_in_new_rounded,
                   height: 50,
                   borderRadius: 14,
-                  isLoading: _openingId == n['noteId'].toString(),
+                  isLoading: _openingId == n.id,
                   onPressed: () => _openPdf(n),
                 ),
               ],
