@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:study_mate/core/config/supabase_config.dart';
@@ -9,13 +8,6 @@ import 'package:study_mate/navigation/app_routes.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
-  // Local .env is optional: CI and hosted builds can use the safe defaults.
-  try {
-    await dotenv.load(fileName: '.env');
-  } catch (error) {
-    debugPrint('StudyMate .env not loaded; using configured defaults: $error');
-  }
 
   await Supabase.initialize(
     url: SupabaseConfig.supabaseUrl,
