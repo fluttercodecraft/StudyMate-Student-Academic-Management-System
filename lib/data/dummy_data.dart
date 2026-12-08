@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:study_mate/core/constants/app_constants.dart';
 import 'package:study_mate/models/app_notification.dart';
