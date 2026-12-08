@@ -2378,6 +2378,7 @@ USING (
 -- adopts signed URLs and folder separation (e.g. assignments/ vs submissions/).
 -- -----------------------------------------------------------------------------
 DROP POLICY IF EXISTS "Authenticated users can upload profile images" ON storage.objects;
+DROP POLICY IF EXISTS "Profile images are publicly accessible" ON storage.objects;
 DROP POLICY IF EXISTS "Users can update their own profile images" ON storage.objects;
 DROP POLICY IF EXISTS "Users can delete their own profile images" ON storage.objects;
 DROP POLICY IF EXISTS "Users upload own profile image" ON storage.objects;
