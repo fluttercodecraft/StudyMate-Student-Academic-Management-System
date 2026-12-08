@@ -11,9 +11,11 @@ class SupabaseConfig {
         _defaultUrl;
   }
 
-  static String get supabaseAnonKey {
+  static String get supabasePublishableKey {
     return dotenv.env['SUPABASE_ANON_KEY'] ??
         dotenv.env['Supabase_key'] ??
         _defaultAnonKey;
   }
+
+  static String get supabaseAnonKey => supabasePublishableKey;
 }
