@@ -6,8 +6,26 @@ import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
 import 'package:study_mate/core/services/supabase_service.dart';
 
-class MarksScreen extends StatelessWidget {
+class MarksScreen extends StatefulWidget {
   const MarksScreen({super.key});
+
+  @override
+  State<MarksScreen> createState() => _MarksScreenState();
+}
+
+class _MarksScreenState extends State<MarksScreen> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _loadResults();
+  }
+
+  Future<void> _retry() async {
+    setState(() => _future = _loadResults());
+    await _future;
+  }
 
   String _grade(double p) {
     if (p >= 80) return 'A';
@@ -52,7 +70,7 @@ class MarksScreen extends StatelessWidget {
           ),
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: _loadResults(),
+              future: _future,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -63,7 +81,7 @@ class MarksScreen extends StatelessWidget {
                     title: 'Could not load marks',
                     message: snapshot.error.toString(),
                     actionLabel: 'Retry',
-                    onAction: () => (context as Element).markNeedsBuild(),
+                    onAction: _retry,
                   );
                 }
                 final results = snapshot.data ?? const [];
