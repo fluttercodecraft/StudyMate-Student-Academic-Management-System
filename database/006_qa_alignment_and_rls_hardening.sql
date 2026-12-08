@@ -2381,11 +2381,9 @@ UPDATE storage.buckets
 SET public = FALSE
 WHERE name IN ('profile-images', 'assignment-files', 'study-materials');
 
--- Note: database/004_storage_policies.sql created buckets 'profile-images',
--- 'assignment-files', and 'study-materials' with public = true. Because public
--- buckets serve public URLs without checking storage.objects SELECT RLS, keep
--- buckets unchanged here to avoid breaking existing URLs until the Flutter client
--- adopts signed URLs and folder separation (e.g. assignments/ vs submissions/).
+-- The Flutter storage adapter now uses authenticated signed URLs.
+-- Existing public object URLs will stop working after this migration; clients
+-- must request a fresh signed URL for each private object download.
 -- -----------------------------------------------------------------------------
 DROP POLICY IF EXISTS "Authenticated users can upload profile images" ON storage.objects;
 DROP POLICY IF EXISTS "Profile images are publicly accessible" ON storage.objects;
