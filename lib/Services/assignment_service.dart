@@ -198,6 +198,7 @@ class AssignmentService {
       submissionText:
           (row['submission_text'] ?? row['submissionText'] ?? '').toString(),
       fileName: (row['file_name'] ?? row['fileName'])?.toString(),
+      filePath: row['file_path']?.toString(),
       submittedAt: DateTime.tryParse(
             (row['submitted_at'] ?? row['submittedAt'] ?? '').toString(),
           ) ??
