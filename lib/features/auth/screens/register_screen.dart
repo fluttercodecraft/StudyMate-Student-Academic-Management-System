@@ -10,6 +10,8 @@ import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/core/services/study_mate_auth_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
+import 'package:study_mate/features/student/screens/student_dashboard_screen.dart';
+import 'package:study_mate/features/teacher/screens/teacher_dashboard_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -122,9 +124,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
         'Account created successfully!',
         isSuccess: true,
       );
+      final destination = user.role.toLowerCase() == 'teacher'
+          ? const TeacherDashboard()
+          : const StudentDashboardScreen();
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
+        MaterialPageRoute(builder: (_) => destination),
         (_) => false,
       );
     } on AuthException catch (e) {
