@@ -5,7 +5,7 @@ import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
-import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
 
 class AttendanceScreen extends StatelessWidget {
   const AttendanceScreen({super.key});
@@ -26,10 +26,24 @@ class AttendanceScreen extends StatelessWidget {
     };
   }
 
+  Future<List<Map<String, dynamic>>> _loadRecords() async {
+    final raw = await SupabaseService.client.rpc('get_student_attendance');
+    return (raw as List<dynamic>).map((item) {
+      final row = Map<String, dynamic>.from(item as Map);
+      final timestamp = int.tryParse(row['recorded_ts']?.toString() ?? '');
+      final date = timestamp != null
+          ? DateTime.fromMillisecondsSinceEpoch(timestamp)
+          : DateTime.tryParse(row['attendance_date']?.toString() ?? '');
+      return {
+        'subject': (row['course_name'] ?? 'Class').toString(),
+        'startAt': date,
+        'status': (row['status'] ?? 'absent').toString().toLowerCase(),
+      };
+    }).where((row) => row['startAt'] != null).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final store = AppDataStore.instance;
-
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -39,25 +53,22 @@ class AttendanceScreen extends StatelessWidget {
             icon: Icons.fact_check_rounded,
           ),
           Expanded(
-            child: AnimatedBuilder(
-              animation: store,
-              builder: (context, _) {
-                final user = store.currentUser;
-                if (user == null) {
-                  return const Center(child: Text('Please log in again.'));
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _loadRecords(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
                 }
-
-                final records = store.attendanceRecords
-                    .where((r) => r.studentId == user.id)
-                    .map(
-                      (r) => {
-                        'subject': r.courseName,
-                        'startAt': r.timestamp,
-                        'status': r.status,
-                      },
-                    )
-                    .toList();
-
+                if (snapshot.hasError) {
+                  return EmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Could not load attendance',
+                    message: snapshot.error.toString(),
+                    actionLabel: 'Retry',
+                    onAction: () => (context as Element).markNeedsBuild(),
+                  );
+                }
+                final records = snapshot.data ?? const [];
                 if (records.isEmpty) {
                   return const EmptyState(
                     icon: Icons.fact_check_rounded,
@@ -66,14 +77,12 @@ class AttendanceScreen extends StatelessWidget {
                         'Your attendance will appear here once your teachers mark it.',
                   );
                 }
-
                 records.sort((a, b) {
                   final x = DateFormatter.parse(a['startAt']);
                   final y = DateFormatter.parse(b['startAt']);
                   if (x == null || y == null) return 0;
                   return y.compareTo(x);
                 });
-
                 return _content(records);
               },
             ),
