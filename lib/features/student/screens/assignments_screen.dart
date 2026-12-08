@@ -1,5 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:study_mate/Services/assignment_service.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
@@ -8,7 +10,6 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
-import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/models/assignment.dart';
 
 class AssignmentsScreen extends StatefulWidget {
@@ -19,12 +20,22 @@ class AssignmentsScreen extends StatefulWidget {
 }
 
 class _AssignmentsScreenState extends State<AssignmentsScreen> {
+  final AssignmentService _service = AssignmentService();
   bool _showPast = false;
+  late Future<List<AssignmentModel>> _future;
 
-  (String, Color, Color) _status(DateTime? due) {
-    if (due == null) {
-      return ('No due date', AppColors.textSecondary, AppColors.surfaceGrey);
-    }
+  @override
+  void initState() {
+    super.initState();
+    _future = _service.getStudentAssignments();
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _future = _service.getStudentAssignments());
+    await _future;
+  }
+
+  (String, Color, Color) _status(DateTime due) {
     final now = DateTime.now();
     if (due.isBefore(now)) {
       return ('Overdue', AppColors.errorDark, AppColors.errorLight);
@@ -41,14 +52,8 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
     return ('$days days left', AppColors.successDark, AppColors.successLight);
   }
 
-  int _byDueAsc(AssignmentModel a, AssignmentModel b) {
-    return a.dueDate.compareTo(b.dueDate);
-  }
-
   @override
   Widget build(BuildContext context) {
-    final store = AppDataStore.instance;
-
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -58,29 +63,30 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
             icon: Icons.assignment_rounded,
           ),
           Expanded(
-            child: AnimatedBuilder(
-              animation: store,
-              builder: (context, _) {
-                final user = store.currentUser;
-                if (user == null) {
-                  return const EmptyState(
-                    icon: Icons.lock_outline_rounded,
-                    title: 'Please log in again',
-                    message: 'Your session has expired.',
+            child: FutureBuilder<List<AssignmentModel>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return EmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Could not load assignments',
+                    message: snapshot.error.toString(),
+                    actionLabel: 'Retry',
+                    onAction: _refresh,
                   );
                 }
 
+                final all = snapshot.data ?? const <AssignmentModel>[];
                 final now = DateTime.now();
-                final all = store.assignments;
-
                 final upcoming = all
                     .where((a) => !a.dueDate.isBefore(now))
                     .toList()
-                  ..sort(_byDueAsc);
-
+                  ..sort((a, b) => a.dueDate.compareTo(b.dueDate));
                 final past = all.where((a) => a.dueDate.isBefore(now)).toList()
-                  ..sort((a, b) => _byDueAsc(b, a));
-
+                  ..sort((a, b) => b.dueDate.compareTo(a.dueDate));
                 final list = _showPast ? past : upcoming;
 
                 return Column(
@@ -114,48 +120,64 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
                                   ? 'Finished assignments will appear here.'
                                   : 'New assignments from your teachers will appear here.',
                             )
-                          : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(
-                                18,
-                                10,
-                                18,
-                                30,
-                              ),
-                              itemCount: list.length,
-                              itemBuilder: (context, index) {
-                                final a = list[index];
-                                final status = _status(a.dueDate);
-
-                                return AssignmentCard(
-                                  title: a.title.isEmpty
-                                      ? 'Assignment'
-                                      : a.title,
-                                  courseName: a.courseName,
-                                  subtitleText: DateFormatter.shortDateWithTime(
-                                    context,
-                                    a.dueDate,
-                                  ),
-                                  trailing: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 6,
+                          : RefreshIndicator(
+                              onRefresh: _refresh,
+                              child: ListView.builder(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding: const EdgeInsets.fromLTRB(
+                                  18,
+                                  10,
+                                  18,
+                                  30,
+                                ),
+                                itemCount: list.length,
+                                itemBuilder: (context, index) {
+                                  final assignment = list[index];
+                                  final status = _status(assignment.dueDate);
+                                  return AssignmentCard(
+                                    title: assignment.title.isEmpty
+                                        ? 'Assignment'
+                                        : assignment.title,
+                                    courseName: assignment.courseName,
+                                    subtitleText:
+                                        DateFormatter.shortDateWithTime(
+                                      context,
+                                      assignment.dueDate,
                                     ),
-                                    decoration: BoxDecoration(
-                                      color: status.$3,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: Text(
-                                      status.$1,
-                                      style: TextStyle(
-                                        color: status.$2,
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.bold,
+                                    trailing: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: status.$3,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        status.$1,
+                                        style: TextStyle(
+                                          color: status.$2,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.bold,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  onTap: () => _openAssignmentSubmission(a),
-                                );
-                              },
+                                    onTap: () async {
+                                      final changed = await showModalBottomSheet<bool>(
+                                        context: context,
+                                        isScrollControlled: true,
+                                        backgroundColor: Colors.transparent,
+                                        builder: (_) => _AssignmentSubmissionSheet(
+                                          assignment: assignment,
+                                        ),
+                                      );
+                                      if (changed == true && mounted) {
+                                        await _refresh();
+                                      }
+                                    },
+                                  );
+                                },
+                              ),
                             ),
                     ),
                   ],
@@ -165,15 +187,6 @@ class _AssignmentsScreenState extends State<AssignmentsScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  void _openAssignmentSubmission(AssignmentModel assignment) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _AssignmentSubmissionSheet(assignment: assignment),
     );
   }
 }
@@ -189,19 +202,46 @@ class _AssignmentSubmissionSheet extends StatefulWidget {
 
 class _AssignmentSubmissionSheetState
     extends State<_AssignmentSubmissionSheet> {
+  final AssignmentService _service = AssignmentService();
   final TextEditingController _commentCtrl = TextEditingController();
   PlatformFile? _pickedFile;
   bool _submitting = false;
+  bool _loading = true;
   AssignmentSubmissionModel? _existingSubmission;
+
+  String? get _studentId => SupabaseService.currentUserId;
+  String get _studentName => SupabaseService.client.auth.currentUser
+          ?.userMetadata?['name']
+          ?.toString() ??
+      'Student';
 
   @override
   void initState() {
     super.initState();
-    final uid = AppDataStore.instance.currentUser?.id;
-    if (uid != null) {
-      _existingSubmission =
-          AppDataStore.instance.getSubmission(widget.assignment.id, uid);
-      _commentCtrl.text = _existingSubmission?.submissionText ?? '';
+    _loadExisting();
+  }
+
+  Future<void> _loadExisting() async {
+    final uid = _studentId;
+    if (uid == null) {
+      setState(() => _loading = false);
+      return;
+    }
+    try {
+      final result = await _service.getStudentSubmission(
+        assignmentId: widget.assignment.id,
+        studentId: uid,
+      );
+      if (!mounted) return;
+      setState(() {
+        _existingSubmission = result;
+        _commentCtrl.text = result?.submissionText ?? '';
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      UiHelper.showSnackBar(context, 'Could not load your submission: $error');
     }
   }
 
@@ -220,19 +260,30 @@ class _AssignmentSubmissionSheetState
       if (result != null && result.files.isNotEmpty) {
         setState(() => _pickedFile = result.files.first);
       }
-    } catch (e) {
+    } catch (error) {
       if (mounted) {
-        UiHelper.showSnackBar(context, 'Could not select file: $e');
+        UiHelper.showSnackBar(context, 'Could not select file: $error');
       }
     }
   }
 
   Future<void> _submit() async {
-    final user = AppDataStore.instance.currentUser;
-    if (user == null) return;
+    final uid = _studentId;
+    if (uid == null) {
+      UiHelper.showSnackBar(context, 'Please log in again.');
+      return;
+    }
+    if (_existingSubmission?.marks != null) {
+      UiHelper.showSnackBar(
+        context,
+        'This submission has already been graded and can no longer be changed.',
+      );
+      return;
+    }
 
     final text = _commentCtrl.text.trim();
-    if (text.isEmpty && _pickedFile == null && _existingSubmission == null) {
+    if (text.isEmpty && _pickedFile == null &&
+        _existingSubmission?.fileName == null) {
       UiHelper.showSnackBar(
         context,
         'Please write an answer or attach a file.',
@@ -241,34 +292,41 @@ class _AssignmentSubmissionSheetState
     }
 
     setState(() => _submitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 150));
+    try {
+      await _service.submitStudentWork(
+        assignment: widget.assignment,
+        studentId: uid,
+        studentName: _studentName,
+        submissionText: text,
+        file: _pickedFile,
+        existingFileName: _existingSubmission?.fileName,
+        existingFilePath: _existingSubmission?.filePath,
+      );
 
-    final fileName = _pickedFile?.name ?? _existingSubmission?.fileName;
-    AppDataStore.instance.submitAssignment(
-      assignment: widget.assignment,
-      student: user,
-      submissionText: text,
-      fileName: fileName,
-    );
-
-    if (!mounted) return;
-    setState(() => _submitting = false);
-    UiHelper.showSnackBar(
-      context,
-      'Assignment submitted successfully!',
-      isSuccess: true,
-    );
-    Navigator.pop(context);
+      if (!mounted) return;
+      UiHelper.showSnackBar(
+        context,
+        'Assignment submitted successfully!',
+        isSuccess: true,
+      );
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Could not submit assignment: $error',
+          isSuccess: false,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.assignment.title.isEmpty
-        ? 'Assignment'
-        : widget.assignment.title;
-    final course = widget.assignment.courseName;
-    final desc = widget.assignment.description;
-
+    final assignment = widget.assignment;
+    final title = assignment.title.isEmpty ? 'Assignment' : assignment.title;
     final isGraded = _existingSubmission?.marks != null;
     final marks = _existingSubmission?.marks;
     final feedback = _existingSubmission?.feedback ?? '';
@@ -286,172 +344,181 @@ class _AssignmentSubmissionSheetState
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 45,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              if (course.isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Text(
-                  course,
-                  style: const TextStyle(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 14),
-              const Text(
-                'Instructions',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                desc.isEmpty ? 'No specific instructions provided.' : desc,
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 13.5,
-                  height: 1.5,
-                ),
-              ),
-              const Divider(height: 32),
-              if (isGraded) ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.successLight,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.success),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.verified_rounded,
-                            color: AppColors.successDark,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Graded: $marks / 100',
-                            style: const TextStyle(
-                              color: AppColors.successText,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (feedback.isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          'Feedback: $feedback',
-                          style: const TextStyle(
-                            color: AppColors.successText,
-                            fontSize: 13,
-                          ),
+        child: _loading
+            ? const Padding(
+                padding: EdgeInsets.all(40),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            : SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 45,
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: AppColors.border,
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                      ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      assignment.courseName,
+                      style: const TextStyle(
+                        color: AppColors.primary,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    const Text(
+                      'Instructions',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      assignment.description.isEmpty
+                          ? 'No specific instructions provided.'
+                          : assignment.description,
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 13.5,
+                        height: 1.5,
+                      ),
+                    ),
+                    const Divider(height: 32),
+                    if (isGraded) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.successLight,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppColors.success),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.verified_rounded,
+                                  color: AppColors.successDark,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  'Graded: $marks',
+                                  style: const TextStyle(
+                                    color: AppColors.successText,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (feedback.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'Feedback: $feedback',
+                                style: const TextStyle(
+                                  color: AppColors.successText,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
                     ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-              ],
-              Text(
-                _existingSubmission != null
-                    ? 'Your Submission'
-                    : 'Submit Your Work',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              AppTextField(
-                controller: _commentCtrl,
-                maxLines: 4,
-                hint: 'Type your solution, comments, or repository link...',
-              ),
-              const SizedBox(height: 12),
-              if (_pickedFile != null)
-                _filePreview(
-                  name: _pickedFile!.name,
-                  icon: Icons.file_present_rounded,
-                  iconColor: AppColors.primary,
-                  trailing: IconButton(
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      size: 18,
-                      color: AppColors.error,
+                    Text(
+                      _existingSubmission != null
+                          ? 'Your Submission'
+                          : 'Submit Your Work',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        color: AppColors.textPrimary,
+                      ),
                     ),
-                    onPressed: () => setState(() => _pickedFile = null),
-                  ),
-                )
-              else if (existingFileName != null)
-                _filePreview(
-                  name: existingFileName,
-                  icon: Icons.check_circle_rounded,
-                  iconColor: AppColors.successDark,
-                  trailing: TextButton(
-                    onPressed: _pickFile,
-                    child: const Text(
-                      'Change',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                  ),
-                )
-              else
-                OutlinedButton.icon(
-                  onPressed: _pickFile,
-                  icon: const Icon(Icons.upload_file_rounded, size: 18),
-                  label: const Text('Attach File (Document, PDF, Image)'),
+                    const SizedBox(height: 10),
+                    if (isGraded)
+                      Text(
+                        _existingSubmission!.submissionText,
+                        style: const TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13,
+                        ),
+                      )
+                    else
+                      AppTextField(
+                        controller: _commentCtrl,
+                        maxLines: 4,
+                        hint: 'Type your solution, comments, or repository link...',
+                      ),
+                    const SizedBox(height: 12),
+                    if (_pickedFile != null)
+                      _filePreview(
+                        name: _pickedFile!.name,
+                        trailing: IconButton(
+                          icon: const Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: AppColors.error,
+                          ),
+                          onPressed: () => setState(() => _pickedFile = null),
+                        ),
+                      )
+                    else if (existingFileName != null)
+                      _filePreview(
+                        name: existingFileName,
+                        trailing: isGraded
+                            ? const Icon(Icons.lock_rounded, size: 18)
+                            : TextButton(
+                                onPressed: _pickFile,
+                                child: const Text('Change'),
+                              ),
+                      )
+                    else if (!isGraded)
+                      OutlinedButton.icon(
+                        onPressed: _pickFile,
+                        icon: const Icon(Icons.upload_file_rounded, size: 18),
+                        label: const Text('Attach File (Document, PDF, Image)'),
+                      ),
+                    if (!isGraded) ...[
+                      const SizedBox(height: 20),
+                      AppButton(
+                        label: _existingSubmission != null
+                            ? 'Update Submission'
+                            : 'Turn In Assignment',
+                        height: 48,
+                        borderRadius: 14,
+                        isLoading: _submitting,
+                        onPressed: _submit,
+                      ),
+                    ],
+                  ],
                 ),
-              const SizedBox(height: 20),
-              AppButton(
-                label: _existingSubmission != null
-                    ? 'Update Submission'
-                    : 'Turn In Assignment',
-                height: 48,
-                borderRadius: 14,
-                isLoading: _submitting,
-                onPressed: _submit,
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
 
   Widget _filePreview({
     required String name,
-    required IconData icon,
-    required Color iconColor,
     required Widget trailing,
   }) {
     return Container(
@@ -462,7 +529,11 @@ class _AssignmentSubmissionSheetState
       ),
       child: Row(
         children: [
-          Icon(icon, color: iconColor, size: 22),
+          const Icon(
+            Icons.file_present_rounded,
+            color: AppColors.primary,
+            size: 22,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
