@@ -2411,7 +2411,7 @@ ON storage.objects FOR UPDATE
 TO authenticated
 USING (
     bucket_id = 'profile-images'
-    AND ((storage.foldername(name))[1] = auth.uid()::text OR owner = auth.uid() OR private.is_admin())
+    AND ((storage.foldername(name))[1] = auth.uid()::text OR owner = auth.uid()::text OR private.is_admin())
 )
 WITH CHECK (
     bucket_id = 'profile-images'
@@ -2430,14 +2430,25 @@ DROP POLICY IF EXISTS "Users can delete their assignment files" ON storage.objec
 DROP POLICY IF EXISTS "Assignment files read by owner, teachers, admins" ON storage.objects;
 DROP POLICY IF EXISTS "Authenticated users upload own assignment files" ON storage.objects;
 DROP POLICY IF EXISTS "Owners or Admins delete assignment files" ON storage.objects;
-CREATE POLICY "Assignment files read by owner, teachers, admins"
+CREATE POLICY "Assignment files read by owner, assigned teacher, admins"
 ON storage.objects FOR SELECT
 TO authenticated
 USING (
     bucket_id = 'assignment-files'
     AND (
-        owner = auth.uid()
-        OR private.current_user_role() IN ('teacher', 'administrator', 'admin')
+        owner = auth.uid()::text
+        OR private.is_admin()
+        OR (
+            private.current_user_role() = 'teacher'
+            AND EXISTS (
+                SELECT 1
+                FROM public.assignment_submissions AS submission
+                JOIN public.assignments AS assignment
+                  ON assignment.id = submission.assignment_id
+                WHERE submission.file_path = storage.objects.name
+                  AND assignment.teacher_id = auth.uid()::text
+            )
+        )
     )
 );
 CREATE POLICY "Authenticated users upload own assignment files"
@@ -2453,7 +2464,7 @@ ON storage.objects FOR DELETE
 TO authenticated
 USING (
     bucket_id = 'assignment-files'
-    AND (owner = auth.uid() OR private.is_admin())
+    AND (owner = auth.uid()::text OR private.is_admin())
 );
 DROP POLICY IF EXISTS "Study materials accessible by authenticated users" ON storage.objects;
 DROP POLICY IF EXISTS "Teachers and Admins can upload study materials" ON storage.objects;
