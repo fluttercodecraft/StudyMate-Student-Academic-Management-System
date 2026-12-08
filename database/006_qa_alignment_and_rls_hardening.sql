@@ -365,18 +365,6 @@ END $$;
 -- -----------------------------------------------------------------------------
 -- 3. AUDIT TIMESTAMPS, COLUMN SYNC TRIGGERS & SECURITY HELPERS
 -- -----------------------------------------------------------------------------
--- Pin the shared timestamp trigger to a safe, empty search path.
-CREATE OR REPLACE FUNCTION public.handle_updated_at()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SET search_path = ''
-AS $fn$
-BEGIN
-    NEW.updated_at := pg_catalog.timezone('utc'::text, pg_catalog.now());
-    RETURN NEW;
-END;
-$fn$;
-
 -- For tables having ONLY updated_at (semesters, subjects)
 CREATE OR REPLACE FUNCTION public.handle_updated_at()
 RETURNS TRIGGER
