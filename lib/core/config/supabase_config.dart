@@ -1,22 +1,20 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
-
 class SupabaseConfig {
-  static const String _defaultUrl = 'https://iabghehjetpnwfiyjedv.supabase.co';
-  static const String _defaultAnonKey =
+  static const String _defaultUrl =
+      'https://iabghehjetpnwfiyjedv.supabase.co';
+  // Publishable keys are intended for client applications. Never put a
+  // Supabase service_role or secret key in a Flutter app.
+  static const String _defaultPublishableKey =
       'sb_publishable_jhdLXIRlASsR9z07D-rEtQ_ZBMNgqS7';
 
-  static String get supabaseUrl {
-    return dotenv.env['SUPABASE_URL'] ??
-        dotenv.env['Supabase_url'] ??
-        _defaultUrl;
-  }
+  static const String supabaseUrl = String.fromEnvironment(
+    'SUPABASE_URL',
+    defaultValue: _defaultUrl,
+  );
 
-  static String get supabasePublishableKey {
-    return dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ??
-        dotenv.env['SUPABASE_ANON_KEY'] ??
-        dotenv.env['Supabase_key'] ??
-        _defaultAnonKey;
-  }
+  static const String supabasePublishableKey = String.fromEnvironment(
+    'SUPABASE_PUBLISHABLE_KEY',
+    defaultValue: _defaultPublishableKey,
+  );
 
-  static String get supabaseAnonKey => supabasePublishableKey;
+  static const String supabaseAnonKey = supabasePublishableKey;
 }
