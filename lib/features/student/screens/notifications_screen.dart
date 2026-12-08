@@ -1,22 +1,48 @@
 import 'package:flutter/material.dart';
+import 'package:study_mate/Services/notification_service.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
 import 'package:study_mate/core/widgets/notification_tile.dart';
-import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/student/screens/assignments_screen.dart';
 import 'package:study_mate/features/student/screens/attendance_screen.dart';
 import 'package:study_mate/features/student/screens/marks_screen.dart';
 import 'package:study_mate/features/student/screens/notes_screen.dart';
 import 'package:study_mate/features/student/screens/quizzes_screen.dart';
 import 'package:study_mate/features/student/screens/timetable_screen.dart';
-import 'package:study_mate/services/notification_service.dart';
 
-class NotificationsScreen extends StatelessWidget {
+class NotificationsScreen extends StatefulWidget {
   final Map<String, dynamic> profile;
 
   const NotificationsScreen({super.key, this.profile = const {}});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  late Future<List<Map<String, dynamic>>> _future;
+  String? _userId;
+
+  @override
+  void initState() {
+    super.initState();
+    _userId = SupabaseService.currentUserId;
+    _future = _load();
+  }
+
+  Future<List<Map<String, dynamic>>> _load() async {
+    final uid = _userId;
+    if (uid == null) return [];
+    return NotificationService.getNotifications(uid);
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _future = _load());
+    await _future;
+  }
 
   IconData _getIcon(String? type) {
     return switch (type?.toLowerCase()) {
@@ -47,7 +73,7 @@ class NotificationsScreen extends StatelessWidget {
       'note' => const NotesScreen(),
       'quiz' => const QuizzesScreen(),
       'attendance' => const AttendanceScreen(),
-      'class' => TimetableScreen(profile: profile),
+      'class' => TimetableScreen(profile: widget.profile),
       'mark' => const MarksScreen(),
       _ => null,
     };
@@ -56,28 +82,68 @@ class NotificationsScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _markAllRead() async {
+    final uid = _userId;
+    if (uid == null) return;
+    try {
+      await NotificationService.markAllAsRead(uid);
+      await _refresh();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update notifications: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _openNotification(Map<String, dynamic> row) async {
+    final id = (row['id'] ?? '').toString();
+    final type = row['type']?.toString();
+    final isRead = row['is_read'] == true || row['isRead'] == true;
+    if (!isRead && id.isNotEmpty) {
+      try {
+        await NotificationService.markNotificationRead(id);
+        await _refresh();
+      } catch (error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Could not mark notification read: $error')),
+          );
+        }
+      }
+    }
+    if (mounted) _navigateToTarget(context, type);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final store = AppDataStore.instance;
-
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
         children: [
           const AppGradientHeader(title: 'Notifications'),
           Expanded(
-            child: AnimatedBuilder(
-              animation: store,
-              builder: (context, _) {
-                final uid = store.currentUser?.id;
-                if (uid == null) {
-                  return const Center(
-                    child: Text('Please log in to view notifications.'),
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return EmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Could not load notifications',
+                    message: snapshot.error.toString(),
+                    actionLabel: 'Retry',
+                    onAction: _refresh,
                   );
                 }
 
-                final items = store.notificationsForUser(uid);
-                final unreadCount = items.where((item) => !item.isRead).length;
+                final items = snapshot.data ?? const [];
+                final unreadCount = items.where((row) {
+                  return row['is_read'] != true && row['isRead'] != true;
+                }).length;
 
                 if (items.isEmpty) {
                   return const EmptyState(
@@ -109,8 +175,7 @@ class NotificationsScreen extends StatelessWidget {
                                 vertical: 5,
                               ),
                               decoration: BoxDecoration(
-                                color:
-                                    AppColors.primary.withValues(alpha: 0.10),
+                                color: AppColors.primary.withValues(alpha: 0.10),
                                 borderRadius: BorderRadius.circular(20),
                               ),
                               child: Text(
@@ -124,8 +189,7 @@ class NotificationsScreen extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             TextButton.icon(
-                              onPressed: () =>
-                                  NotificationService.markAllAsRead(uid),
+                              onPressed: _markAllRead,
                               icon: const Icon(
                                 Icons.done_all_rounded,
                                 size: 16,
@@ -153,31 +217,36 @@ class NotificationsScreen extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 30),
-                        itemCount: items.length,
-                        itemBuilder: (context, index) {
-                          final item = items[index];
-                          final color = _getColor(item.type);
+                      child: RefreshIndicator(
+                        onRefresh: _refresh,
+                        child: ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 30),
+                          itemCount: items.length,
+                          itemBuilder: (context, index) {
+                            final item = items[index];
+                            final type = item['type']?.toString();
+                            final date = DateFormatter.parse(
+                                  item['created_at'] ?? item['createdAt'],
+                                ) ??
+                                DateTime.now();
+                            final isRead =
+                                item['is_read'] == true || item['isRead'] == true;
 
-                          return NotificationTile(
-                            title: item.title.isEmpty ? 'Update' : item.title,
-                            message: item.message,
-                            timeText: DateFormatter.shortDateWithTime(
-                              context,
-                              item.createdAt,
-                            ),
-                            icon: _getIcon(item.type),
-                            color: color,
-                            isRead: item.isRead,
-                            onTap: () {
-                              if (!item.isRead) {
-                                store.markNotificationRead(item.id);
-                              }
-                              _navigateToTarget(context, item.type);
-                            },
-                          );
-                        },
+                            return NotificationTile(
+                              title: (item['title'] ?? 'Update').toString(),
+                              message: (item['message'] ?? '').toString(),
+                              timeText: DateFormatter.shortDateWithTime(
+                                context,
+                                date,
+                              ),
+                              icon: _getIcon(type),
+                              color: _getColor(type),
+                              isRead: isRead,
+                              onTap: () => _openNotification(item),
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ],
