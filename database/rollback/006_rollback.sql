@@ -62,6 +62,7 @@ DROP POLICY IF EXISTS "Users upload own profile image" ON storage.objects;
 DROP POLICY IF EXISTS "Users update own profile image" ON storage.objects;
 DROP POLICY IF EXISTS "Users delete own profile image" ON storage.objects;
 DROP POLICY IF EXISTS "Assignment files read by owner, teachers, admins" ON storage.objects;
+DROP POLICY IF EXISTS "Assignment files read by owner, assigned teacher, admins" ON storage.objects;
 DROP POLICY IF EXISTS "Authenticated users upload own assignment files" ON storage.objects;
 DROP POLICY IF EXISTS "Owners or Admins delete assignment files" ON storage.objects;
 DROP POLICY IF EXISTS "Study materials read by active users" ON storage.objects;
