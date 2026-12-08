@@ -1493,7 +1493,7 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
-    IF COALESCE(v_quiz.date, '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN
+    IF COALESCE(v_quiz.date, '') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN
         IF v_quiz.date::timestamptz > v_now THEN
             RAISE EXCEPTION 'This quiz is not open yet.'
                 USING ERRCODE = '42501';
