@@ -4,7 +4,6 @@ import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/widgets/course_card.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
-import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/student/screens/course_details_screen.dart';
 import 'package:study_mate/models/course.dart';
 
