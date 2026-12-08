@@ -6,7 +6,7 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
-import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
 import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
 import 'package:study_mate/models/quiz.dart';
 
@@ -124,32 +124,55 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
       }
     }
 
-    final user = AppDataStore.instance.currentUser;
-    if (user == null) {
+    final teacherId = SupabaseService.currentUserId;
+    if (teacherId == null) {
       return UiHelper.showSnackBar(context, 'Please log in again.');
     }
 
     setState(() => _saving = true);
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    try {
+      final course = _courses.firstWhere((c) => c['id'] == _courseId);
+      final questions = _drafts.map((draft) {
+        final options = draft.opts.map((controller) => controller.text.trim()).toList();
+        return {
+          'question': draft.q.text.trim(),
+          'options': options,
+          'correctIndex': draft.correct,
+          'correct_index': draft.correct,
+        };
+      }).toList();
 
-    final course = _courses.firstWhere((c) => c['id'] == _courseId);
-    AppDataStore.instance.addQuiz(
-      title: title,
-      courseId: _courseId!,
-      courseName: course['name'] ?? 'Course',
-      date: _date!,
-      durationMinutes: minutes,
-      teacherId: user.id,
-      questions: _drafts
-          .map(
-            (d) => QuizQuestionModel(
-              question: d.q.text.trim(),
-              options: d.opts.map((c) => c.text.trim()).toList(),
-              correctIndex: d.correct,
-            ),
-          )
-          .toList(),
-    );
+      await SupabaseService.client.from('quizzes').insert({
+        'title': title,
+        'courseId': _courseId,
+        'course_id': _courseId,
+        'courseName': course['name'] ?? 'Course',
+        'course_name': course['name'] ?? 'Course',
+        'date': _date!.toIso8601String(),
+        'durationMinutes': minutes,
+        'duration_minutes': minutes,
+        'questionCount': questions.length,
+        'question_count': questions.length,
+        'teacherId': teacherId,
+        'teacher_id': teacherId,
+        'questions': questions,
+      });
+
+      if (!mounted) return;
+      UiHelper.showSnackBar(context, 'Quiz created.', isSuccess: true);
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Could not create quiz: $error',
+          isSuccess: false,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
     if (!mounted) return;
     setState(() => _saving = false);
