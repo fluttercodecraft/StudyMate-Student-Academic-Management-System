@@ -5,7 +5,7 @@ import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
 import 'package:study_mate/data/dummy_data.dart';
-import 'package:study_mate/services/course_service.dart';
+import 'package:study_mate/Services/course_service.dart';
 
 class AddCourseScreen extends StatefulWidget {
   const AddCourseScreen({super.key});
@@ -32,34 +32,44 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
   }
 
   Future<void> _addCourse() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isLoading || !_formKey.currentState!.validate()) return;
 
     final user = AppDataStore.instance.currentUser;
     if (user == null) {
-      UiHelper.showSnackBar(context, 'Please login again.');
+      UiHelper.showSnackBar(context, 'Please log in again.');
       return;
     }
 
     setState(() => _isLoading = true);
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    try {
+      await _courseService.addCourse(
+        courseName: _courseNameController.text.trim(),
+        courseCode: _courseCodeController.text.trim(),
+        description: _descriptionController.text.trim(),
+        teacherId: user.id,
+        teacherName: user.name.isNotEmpty ? user.name : 'Teacher',
+        department: user.department,
+        semester: user.semester,
+      );
 
-    _courseService.addCourse(
-      courseName: _courseNameController.text.trim(),
-      courseCode: _courseCodeController.text.trim(),
-      description: _descriptionController.text.trim(),
-      teacherId: user.id,
-      teacherName: user.name.isNotEmpty ? user.name : 'Teacher',
-      department: user.department,
-    );
-
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-    UiHelper.showSnackBar(
-      context,
-      'Course added successfully!',
-      isSuccess: true,
-    );
-    Navigator.pop(context);
+      if (!mounted) return;
+      UiHelper.showSnackBar(
+        context,
+        'Course added successfully!',
+        isSuccess: true,
+      );
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Could not add course: $error',
+          isSuccess: false,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
