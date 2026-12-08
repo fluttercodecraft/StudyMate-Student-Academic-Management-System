@@ -365,6 +365,18 @@ END $$;
 -- -----------------------------------------------------------------------------
 -- 3. AUDIT TIMESTAMPS, COLUMN SYNC TRIGGERS & SECURITY HELPERS
 -- -----------------------------------------------------------------------------
+-- Pin the shared timestamp trigger to a safe, empty search path.
+CREATE OR REPLACE FUNCTION public.handle_updated_at()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = ''
+AS $
+BEGIN
+    NEW.updated_at := pg_catalog.timezone('utc'::text, pg_catalog.now());
+    RETURN NEW;
+END;
+$;
+
 -- For tables having ONLY updated_at (semesters, subjects)
 CREATE OR REPLACE FUNCTION public.handle_updated_at()
 RETURNS TRIGGER
@@ -1081,6 +1093,55 @@ AS $$
           AND COALESCE(is_active, "isActive", TRUE) = TRUE
     );
 $$;
+-- Keep RLS helper functions outside the exposed public API schema.
+CREATE SCHEMA IF NOT EXISTS private;
+REVOKE ALL ON SCHEMA private FROM PUBLIC, anon;
+GRANT USAGE ON SCHEMA private TO authenticated;
+
+CREATE OR REPLACE FUNCTION private.current_user_role()
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+    SELECT lower(role)
+    FROM public.profiles
+    WHERE id = auth.uid()
+      AND COALESCE(is_active, "isActive", TRUE) = TRUE;
+$;
+
+CREATE OR REPLACE FUNCTION private.is_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.profiles
+        WHERE id = auth.uid()
+          AND lower(role) IN ('administrator', 'admin')
+          AND COALESCE(is_active, "isActive", TRUE) = TRUE
+    );
+$;
+
+CREATE OR REPLACE FUNCTION private.is_active_authenticated()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $
+    SELECT EXISTS (
+        SELECT 1
+        FROM public.profiles
+        WHERE id = auth.uid()
+          AND COALESCE(is_active, "isActive", TRUE) = TRUE
+    );
+$;
+
 -- Prevent self-escalation of role or is_active by non-admin sessions
 CREATE OR REPLACE FUNCTION public.protect_profile_privileged_fields()
 RETURNS TRIGGER
@@ -1089,7 +1150,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-    IF auth.uid() IS NOT NULL AND NOT public.is_admin() THEN
+    IF auth.uid() IS NOT NULL AND NOT private.is_admin() THEN
         IF TG_OP = 'INSERT' THEN
             IF lower(NEW.role) = 'teacher' THEN
                 NEW.is_active := FALSE;
@@ -1126,7 +1187,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 BEGIN
-    IF auth.uid() IS NOT NULL AND public.current_user_role() = 'student' THEN
+    IF auth.uid() IS NOT NULL AND private.current_user_role() = 'student' THEN
         IF TG_OP = 'UPDATE' AND (OLD.marks IS NOT NULL OR OLD.feedback IS NOT NULL) THEN
             RAISE EXCEPTION 'Graded submissions cannot be changed.'
                 USING ERRCODE = '42501';
@@ -1187,7 +1248,7 @@ AS $$
         a."timestamp" AS recorded_ts,
         COALESCE(a.updated_at, a."updatedAt", a.created_at) AS updated_at
     FROM public.attendance a
-    WHERE public.is_active_authenticated()
+    WHERE private.is_active_authenticated()
       AND COALESCE(a.student_id, a."studentId") = auth.uid()::text
       AND a.status IS NOT NULL
     UNION ALL
@@ -1204,7 +1265,7 @@ AS $$
         a."timestamp" AS recorded_ts,
         COALESCE(a.updated_at, a."updatedAt", a.created_at) AS updated_at
     FROM public.attendance a
-    WHERE public.is_active_authenticated()
+    WHERE private.is_active_authenticated()
       AND a.records ? auth.uid()::text
       AND COALESCE(a.student_id, a."studentId") IS NULL;
 $$;
@@ -1244,7 +1305,7 @@ AS $$
         ) AS student_name,
         COALESCE(m.updated_at, m."updatedAt", m.created_at) AS updated_at
     FROM public.marks m
-    WHERE public.is_active_authenticated()
+    WHERE private.is_active_authenticated()
       AND m.records ? auth.uid()::text;
 $$;
 -- Safe RPC letting a student notify ONLY the teacher owning the assignment they submitted
@@ -1359,8 +1420,8 @@ AS $
         COALESCE(q.teacher_id, q."teacherId"),
         COALESCE(q.created_at, q."createdAt")
     FROM public.quizzes q
-    WHERE public.is_active_authenticated()
-      AND public.current_user_role() = 'student'
+    WHERE private.is_active_authenticated()
+      AND private.current_user_role() = 'student'
       AND (
           EXISTS (
               SELECT 1
@@ -1410,8 +1471,8 @@ DECLARE
     i INTEGER;
 BEGIN
     IF auth.uid() IS NULL
-       OR public.current_user_role() IS DISTINCT FROM 'student'
-       OR NOT public.is_active_authenticated() THEN
+       OR private.current_user_role() IS DISTINCT FROM 'student'
+       OR NOT private.is_active_authenticated() THEN
         RAISE EXCEPTION 'An active student account is required.'
             USING ERRCODE = '42501';
     END IF;
@@ -1546,35 +1607,36 @@ EXCEPTION
 END;
 $;
 
--- Exposed RPCs are callable only by signed-in users; helper functions are
--- deliberately not executable by anon or PUBLIC.
-REVOKE ALL ON FUNCTION public.current_user_role() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.is_active_authenticated() FROM PUBLIC, anon;
+-- Internal helpers are executable by authenticated sessions for RLS checks,
+-- but they live in the non-exposed private schema (not PostgREST RPC endpoints).
+REVOKE ALL ON FUNCTION public.current_user_role() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.is_active_authenticated() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION private.current_user_role() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.is_admin() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION private.is_active_authenticated() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.current_user_role() TO authenticated;
+GRANT EXECUTE ON FUNCTION private.is_admin() TO authenticated;
+GRANT EXECUTE ON FUNCTION private.is_active_authenticated() TO authenticated;
+
+-- Trigger-only functions must never be callable as PostgREST RPCs.
 REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.protect_profile_privileged_fields() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.protect_submission_grading() FROM PUBLIC, anon, authenticated;
+
+-- User-facing RPCs intentionally execute with their owner's privileges after
+-- validating auth.uid(), role, ownership, and enrollment in their bodies.
 REVOKE ALL ON FUNCTION public.get_student_attendance() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_student_marks() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.notify_assignment_teacher(TEXT, TEXT, TEXT) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.get_student_quizzes() FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.submit_quiz_attempt(TEXT, JSONB) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.current_user_role() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.is_active_authenticated() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_student_attendance() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_student_marks() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.notify_assignment_teacher(TEXT, TEXT, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_student_quizzes() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_quiz_attempt(TEXT, JSONB) TO authenticated;
-DO $
-BEGIN
-    IF to_regprocedure('public.rls_auto_enable()') IS NOT NULL THEN
-        EXECUTE 'REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated';
-    END IF;
-END;
-$;
--- -----------------------------------------------------------------------------
+
 -- 4. HARDENED ROW LEVEL SECURITY POLICIES
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.semesters ENABLE ROW LEVEL SECURITY;
@@ -1593,15 +1655,15 @@ ON public.profiles FOR SELECT
 TO authenticated
 USING (
     auth.uid() = id
-    OR (public.is_active_authenticated() AND lower(role) = 'teacher')
-    OR public.current_user_role() IN ('teacher', 'administrator', 'admin')
+    OR (private.is_active_authenticated() AND lower(role) = 'teacher')
+    OR private.current_user_role() IN ('teacher', 'administrator', 'admin')
 );
 CREATE POLICY "Profiles self insert"
 ON public.profiles FOR INSERT
 TO authenticated
 WITH CHECK (
     (auth.uid() = id AND lower(COALESCE(role, 'student')) IN ('student', 'teacher'))
-    OR public.is_admin()
+    OR private.is_admin()
 );
 CREATE POLICY "Profiles self update"
 ON public.profiles FOR UPDATE
@@ -1611,8 +1673,8 @@ WITH CHECK (auth.uid() = id);
 CREATE POLICY "Admins manage all profiles"
 ON public.profiles FOR ALL
 TO authenticated
-USING (public.is_admin())
-WITH CHECK (public.is_admin());
+USING (private.is_admin())
+WITH CHECK (private.is_admin());
 -- 4.2 DEPARTMENTS, SEMESTERS, SUBJECTS
 -- Note: Departments are non-PII academic reference data needed on RegisterScreen BEFORE sign-in.
 DROP POLICY IF EXISTS "Departments readable by authenticated users" ON public.departments;
@@ -1627,30 +1689,30 @@ USING (TRUE);
 CREATE POLICY "Admins only manage departments"
 ON public.departments FOR ALL
 TO authenticated
-USING (public.is_admin())
-WITH CHECK (public.is_admin());
+USING (private.is_admin())
+WITH CHECK (private.is_admin());
 DROP POLICY IF EXISTS "Semesters readable by active users" ON public.semesters;
 DROP POLICY IF EXISTS "Admins only manage semesters" ON public.semesters;
 CREATE POLICY "Semesters readable by active users"
 ON public.semesters FOR SELECT
 TO authenticated
-USING (public.is_active_authenticated());
+USING (private.is_active_authenticated());
 CREATE POLICY "Admins only manage semesters"
 ON public.semesters FOR ALL
 TO authenticated
-USING (public.is_admin())
-WITH CHECK (public.is_admin());
+USING (private.is_admin())
+WITH CHECK (private.is_admin());
 DROP POLICY IF EXISTS "Subjects readable by active users" ON public.subjects;
 DROP POLICY IF EXISTS "Admins only manage subjects" ON public.subjects;
 CREATE POLICY "Subjects readable by active users"
 ON public.subjects FOR SELECT
 TO authenticated
-USING (public.is_active_authenticated());
+USING (private.is_active_authenticated());
 CREATE POLICY "Admins only manage subjects"
 ON public.subjects FOR ALL
 TO authenticated
-USING (public.is_admin())
-WITH CHECK (public.is_admin());
+USING (private.is_admin())
+WITH CHECK (private.is_admin());
 -- 4.3 COURSES
 DROP POLICY IF EXISTS "Courses readable by all authenticated users" ON public.courses;
 DROP POLICY IF EXISTS "Teachers and Admins can create courses" ON public.courses;
@@ -1663,14 +1725,14 @@ DROP POLICY IF EXISTS "Teachers delete own courses or Admins" ON public.courses;
 CREATE POLICY "Courses readable by active users"
 ON public.courses FOR SELECT
 TO authenticated
-USING (public.is_active_authenticated());
+USING (private.is_active_authenticated());
 CREATE POLICY "Teachers and Admins create courses"
 ON public.courses FOR INSERT
 TO authenticated
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1678,16 +1740,16 @@ CREATE POLICY "Teachers update own courses or Admins"
 ON public.courses FOR UPDATE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 )
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1695,9 +1757,9 @@ CREATE POLICY "Teachers delete own courses or Admins"
 ON public.courses FOR DELETE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1711,14 +1773,14 @@ DROP POLICY IF EXISTS "Teachers delete own classes or Admins" ON public.classes;
 CREATE POLICY "Classes readable by active users"
 ON public.classes FOR SELECT
 TO authenticated
-USING (public.is_active_authenticated());
+USING (private.is_active_authenticated());
 CREATE POLICY "Teachers create own classes or Admins"
 ON public.classes FOR INSERT
 TO authenticated
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1726,16 +1788,16 @@ CREATE POLICY "Teachers update own classes or Admins"
 ON public.classes FOR UPDATE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 )
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1743,9 +1805,9 @@ CREATE POLICY "Teachers delete own classes or Admins"
 ON public.classes FOR DELETE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1760,14 +1822,14 @@ DROP POLICY IF EXISTS "Teachers delete own assignments or Admins" ON public.assi
 CREATE POLICY "Assignments readable by active users"
 ON public.assignments FOR SELECT
 TO authenticated
-USING (public.is_active_authenticated());
+USING (private.is_active_authenticated());
 CREATE POLICY "Teachers create own assignments or Admins"
 ON public.assignments FOR INSERT
 TO authenticated
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1775,16 +1837,16 @@ CREATE POLICY "Teachers update own assignments or Admins"
 ON public.assignments FOR UPDATE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 )
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1792,9 +1854,9 @@ CREATE POLICY "Teachers delete own assignments or Admins"
 ON public.assignments FOR DELETE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1810,10 +1872,10 @@ CREATE POLICY "Submissions scoped read"
 ON public.assignment_submissions FOR SELECT
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR COALESCE(student_id, "studentId") = auth.uid()::text
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND EXISTS (
             SELECT 1 FROM public.assignments a
             WHERE (
@@ -1829,7 +1891,7 @@ CREATE POLICY "Students submit own assignments"
 ON public.assignment_submissions FOR INSERT
 TO authenticated
 WITH CHECK (
-    public.current_user_role() = 'student'
+    private.current_user_role() = 'student'
     AND COALESCE(student_id, "studentId") = auth.uid()::text
     AND marks IS NULL
     AND feedback IS NULL
@@ -1838,13 +1900,13 @@ CREATE POLICY "Students update own ungraded fields, Teachers grade own assignmen
 ON public.assignment_submissions FOR UPDATE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'student'
+        private.current_user_role() = 'student'
         AND COALESCE(student_id, "studentId") = auth.uid()::text
     )
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND EXISTS (
             SELECT 1 FROM public.assignments a
             WHERE (
@@ -1857,13 +1919,13 @@ USING (
     )
 )
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'student'
+        private.current_user_role() = 'student'
         AND COALESCE(student_id, "studentId") = auth.uid()::text
     )
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND EXISTS (
             SELECT 1 FROM public.assignments a
             WHERE (
@@ -1879,9 +1941,9 @@ CREATE POLICY "Admins and owning teachers delete submissions"
 ON public.assignment_submissions FOR DELETE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND EXISTS (
             SELECT 1 FROM public.assignments a
             WHERE (
@@ -1905,10 +1967,10 @@ CREATE POLICY "Attendance scoped read"
 ON public.attendance FOR SELECT
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR COALESCE(student_id, "studentId") = auth.uid()::text
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1916,9 +1978,9 @@ CREATE POLICY "Teachers create own attendance or Admins"
 ON public.attendance FOR INSERT
 TO authenticated
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1926,16 +1988,16 @@ CREATE POLICY "Teachers update own attendance or Admins"
 ON public.attendance FOR UPDATE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 )
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1943,9 +2005,9 @@ CREATE POLICY "Teachers delete own attendance or Admins"
 ON public.attendance FOR DELETE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1960,9 +2022,9 @@ CREATE POLICY "Marks scoped read for owning teachers and Admins"
 ON public.marks FOR SELECT
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1970,9 +2032,9 @@ CREATE POLICY "Teachers create own marks or Admins"
 ON public.marks FOR INSERT
 TO authenticated
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1980,16 +2042,16 @@ CREATE POLICY "Teachers update own marks or Admins"
 ON public.marks FOR UPDATE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 )
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -1997,9 +2059,9 @@ CREATE POLICY "Teachers delete own marks or Admins"
 ON public.marks FOR DELETE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -2013,14 +2075,14 @@ DROP POLICY IF EXISTS "Teachers delete own notes or Admins" ON public.notes;
 CREATE POLICY "Notes readable by active users"
 ON public.notes FOR SELECT
 TO authenticated
-USING (public.is_active_authenticated());
+USING (private.is_active_authenticated());
 CREATE POLICY "Teachers create own notes or Admins"
 ON public.notes FOR INSERT
 TO authenticated
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -2028,16 +2090,16 @@ CREATE POLICY "Teachers update own notes or Admins"
 ON public.notes FOR UPDATE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 )
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -2045,9 +2107,9 @@ CREATE POLICY "Teachers delete own notes or Admins"
 ON public.notes FOR DELETE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -2064,9 +2126,9 @@ CREATE POLICY "Quizzes visible to owners and admins"
 ON public.quizzes FOR SELECT
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -2074,9 +2136,9 @@ CREATE POLICY "Teachers create own quizzes or Admins"
 ON public.quizzes FOR INSERT
 TO authenticated
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -2084,16 +2146,16 @@ CREATE POLICY "Teachers update own quizzes or Admins"
 ON public.quizzes FOR UPDATE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 )
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -2101,9 +2163,9 @@ CREATE POLICY "Teachers delete own quizzes or Admins"
 ON public.quizzes FOR DELETE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
@@ -2120,10 +2182,10 @@ CREATE POLICY "Quiz results scoped read"
 ON public.quiz_results FOR SELECT
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR COALESCE(student_id, "studentId") = auth.uid()::text
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND EXISTS (
             SELECT 1 FROM public.quizzes q
             WHERE (
@@ -2139,9 +2201,9 @@ CREATE POLICY "Teachers and Admins insert quiz results"
 ON public.quiz_results FOR INSERT
 TO authenticated
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND EXISTS (
             SELECT 1 FROM public.quizzes q
             WHERE (
@@ -2157,9 +2219,9 @@ CREATE POLICY "Teachers and Admins update quiz results"
 ON public.quiz_results FOR UPDATE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND EXISTS (
             SELECT 1 FROM public.quizzes q
             WHERE (
@@ -2172,9 +2234,9 @@ USING (
     )
 )
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND EXISTS (
             SELECT 1 FROM public.quizzes q
             WHERE (
@@ -2190,9 +2252,9 @@ CREATE POLICY "Teachers and Admins delete quiz results"
 ON public.quiz_results FOR DELETE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND EXISTS (
             SELECT 1 FROM public.quizzes q
             WHERE (
@@ -2218,25 +2280,25 @@ ON public.notifications FOR SELECT
 TO authenticated
 USING (
     COALESCE(user_id, "userId") = auth.uid()::text
-    OR public.is_admin()
+    OR private.is_admin()
 );
 CREATE POLICY "Teachers and Admins insert notifications"
 ON public.notifications FOR INSERT
 TO authenticated
 WITH CHECK (
-    public.is_admin()
-    OR public.current_user_role() = 'teacher'
+    private.is_admin()
+    OR private.current_user_role() = 'teacher'
     OR COALESCE(user_id, "userId") = auth.uid()::text
 );
 CREATE POLICY "Users update own notifications"
 ON public.notifications FOR UPDATE
 TO authenticated
-USING (COALESCE(user_id, "userId") = auth.uid()::text OR public.is_admin())
-WITH CHECK (COALESCE(user_id, "userId") = auth.uid()::text OR public.is_admin());
+USING (COALESCE(user_id, "userId") = auth.uid()::text OR private.is_admin())
+WITH CHECK (COALESCE(user_id, "userId") = auth.uid()::text OR private.is_admin());
 CREATE POLICY "Users delete own notifications"
 ON public.notifications FOR DELETE
 TO authenticated
-USING (COALESCE(user_id, "userId") = auth.uid()::text OR public.is_admin());
+USING (COALESCE(user_id, "userId") = auth.uid()::text OR private.is_admin());
 -- 4.13 ENROLLMENTS (Fix camelCase "studentId" + restrict cross-student reads)
 DROP POLICY IF EXISTS "Enrollments readable by authenticated users" ON public.enrollments;
 DROP POLICY IF EXISTS "Users can enroll themselves or teachers manage" ON public.enrollments;
@@ -2247,10 +2309,10 @@ CREATE POLICY "Enrollments scoped read"
 ON public.enrollments FOR SELECT
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR COALESCE(student_id, "studentId") = auth.uid()::text
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND EXISTS (
             SELECT 1 FROM public.courses c
             WHERE (
@@ -2266,13 +2328,13 @@ CREATE POLICY "Students enroll themselves"
 ON public.enrollments FOR INSERT
 TO authenticated
 WITH CHECK (
-    public.is_admin()
+    private.is_admin()
     OR (
-        public.current_user_role() = 'student'
+        private.current_user_role() = 'student'
         AND COALESCE(student_id, "studentId") = auth.uid()::text
     )
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND EXISTS (
             SELECT 1 FROM public.courses c
             WHERE (
@@ -2288,10 +2350,10 @@ CREATE POLICY "Students unenroll themselves or owning Teacher/Admin deletes"
 ON public.enrollments FOR DELETE
 TO authenticated
 USING (
-    public.is_admin()
+    private.is_admin()
     OR COALESCE(student_id, "studentId") = auth.uid()::text
     OR (
-        public.current_user_role() = 'teacher'
+        private.current_user_role() = 'teacher'
         AND EXISTS (
             SELECT 1 FROM public.courses c
             WHERE (
@@ -2329,18 +2391,18 @@ ON storage.objects FOR UPDATE
 TO authenticated
 USING (
     bucket_id = 'profile-images'
-    AND ((storage.foldername(name))[1] = auth.uid()::text OR owner = auth.uid() OR public.is_admin())
+    AND ((storage.foldername(name))[1] = auth.uid()::text OR owner = auth.uid() OR private.is_admin())
 )
 WITH CHECK (
     bucket_id = 'profile-images'
-    AND ((storage.foldername(name))[1] = auth.uid()::text OR owner = auth.uid() OR public.is_admin())
+    AND ((storage.foldername(name))[1] = auth.uid()::text OR owner = auth.uid() OR private.is_admin())
 );
 CREATE POLICY "Users delete own profile image"
 ON storage.objects FOR DELETE
 TO authenticated
 USING (
     bucket_id = 'profile-images'
-    AND ((storage.foldername(name))[1] = auth.uid()::text OR owner = auth.uid() OR public.is_admin())
+    AND ((storage.foldername(name))[1] = auth.uid()::text OR owner = auth.uid() OR private.is_admin())
 );
 DROP POLICY IF EXISTS "Assignment files are accessible by authenticated users" ON storage.objects;
 DROP POLICY IF EXISTS "Authenticated users can upload assignment files" ON storage.objects;
@@ -2355,7 +2417,7 @@ USING (
     bucket_id = 'assignment-files'
     AND (
         owner = auth.uid()
-        OR public.current_user_role() IN ('teacher', 'administrator', 'admin')
+        OR private.current_user_role() IN ('teacher', 'administrator', 'admin')
     )
 );
 CREATE POLICY "Authenticated users upload own assignment files"
@@ -2363,14 +2425,14 @@ ON storage.objects FOR INSERT
 TO authenticated
 WITH CHECK (
     bucket_id = 'assignment-files'
-    AND public.is_active_authenticated()
+    AND private.is_active_authenticated()
 );
 CREATE POLICY "Owners or Admins delete assignment files"
 ON storage.objects FOR DELETE
 TO authenticated
 USING (
     bucket_id = 'assignment-files'
-    AND (owner = auth.uid() OR public.is_admin())
+    AND (owner = auth.uid() OR private.is_admin())
 );
 DROP POLICY IF EXISTS "Study materials accessible by authenticated users" ON storage.objects;
 DROP POLICY IF EXISTS "Teachers and Admins can upload study materials" ON storage.objects;
@@ -2383,14 +2445,14 @@ ON storage.objects FOR SELECT
 TO authenticated
 USING (
     bucket_id = 'study-materials'
-    AND public.is_active_authenticated()
+    AND private.is_active_authenticated()
 );
 CREATE POLICY "Only Teachers and Admins upload study materials"
 ON storage.objects FOR INSERT
 TO authenticated
 WITH CHECK (
     bucket_id = 'study-materials'
-    AND public.current_user_role() IN ('teacher', 'administrator', 'admin')
+    AND private.current_user_role() IN ('teacher', 'administrator', 'admin')
 );
 CREATE POLICY "Teachers delete own study materials or Admins"
 ON storage.objects FOR DELETE
@@ -2398,8 +2460,8 @@ TO authenticated
 USING (
     bucket_id = 'study-materials'
     AND (
-        public.is_admin()
-        OR (public.current_user_role() = 'teacher' AND owner = auth.uid())
+        private.is_admin()
+        OR (private.current_user_role() = 'teacher' AND owner = auth.uid())
     )
 );
 -- -----------------------------------------------------------------------------
