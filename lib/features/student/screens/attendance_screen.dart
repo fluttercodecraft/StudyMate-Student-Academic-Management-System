@@ -7,8 +7,27 @@ import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
 import 'package:study_mate/core/services/supabase_service.dart';
 
-class AttendanceScreen extends StatelessWidget {
+class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key});
+
+  @override
+  State<AttendanceScreen> createState() => _AttendanceScreenState();
+}
+
+class _AttendanceScreenState extends State<AttendanceScreen> {
+
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _loadRecords();
+  }
+
+  Future<void> _retry() async {
+    setState(() => _future = _loadRecords());
+    await _future;
+  }
 
   Color _statusColor(String status) {
     return switch (status) {
@@ -54,7 +73,7 @@ class AttendanceScreen extends StatelessWidget {
           ),
           Expanded(
             child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: _loadRecords(),
+              future: _future,
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -65,7 +84,7 @@ class AttendanceScreen extends StatelessWidget {
                     title: 'Could not load attendance',
                     message: snapshot.error.toString(),
                     actionLabel: 'Retry',
-                    onAction: () => (context as Element).markNeedsBuild(),
+                    onAction: _retry,
                   );
                 }
                 final records = snapshot.data ?? const [];
