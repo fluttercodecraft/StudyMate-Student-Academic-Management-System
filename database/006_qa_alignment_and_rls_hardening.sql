@@ -29,7 +29,7 @@ ALTER TABLE public.departments
     ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 -- 1.3 NEW TABLE: SEMESTERS (Department -> Semesters)
 CREATE TABLE IF NOT EXISTS public.semesters (
-    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    id TEXT PRIMARY KEY DEFAULT uuid_generate_v4()::text,
     department_id TEXT NOT NULL REFERENCES public.departments(id) ON DELETE CASCADE,
     number INTEGER NOT NULL CHECK (number BETWEEN 1 AND 12),
     specialization TEXT,
@@ -41,7 +41,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_semesters_unique_track
 CREATE INDEX IF NOT EXISTS idx_semesters_department ON public.semesters (department_id);
 -- 1.4 NEW TABLE: SUBJECTS (Semester -> Subjects)
 CREATE TABLE IF NOT EXISTS public.subjects (
-    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+    id TEXT PRIMARY KEY DEFAULT uuid_generate_v4()::text,
     semester_id TEXT NOT NULL REFERENCES public.semesters(id) ON DELETE CASCADE,
     department_id TEXT NOT NULL REFERENCES public.departments(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
@@ -988,7 +988,7 @@ CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = ''
+SET search_path = public
 AS $$
 DECLARE
     app_role TEXT := lower(COALESCE(NEW.raw_app_meta_data->>'role', ''));
@@ -1045,7 +1045,7 @@ RETURNS TEXT
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = ''
+SET search_path = public
 AS $$
     SELECT lower(role)
     FROM public.profiles
@@ -1057,7 +1057,7 @@ RETURNS BOOLEAN
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = ''
+SET search_path = public
 AS $$
     SELECT EXISTS (
         SELECT 1
@@ -1072,7 +1072,7 @@ RETURNS BOOLEAN
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = ''
+SET search_path = public
 AS $$
     SELECT auth.uid() IS NOT NULL AND EXISTS (
         SELECT 1
@@ -1086,7 +1086,7 @@ CREATE OR REPLACE FUNCTION public.protect_profile_privileged_fields()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = ''
+SET search_path = public
 AS $$
 BEGIN
     IF auth.uid() IS NOT NULL AND NOT public.is_admin() THEN
@@ -1123,7 +1123,7 @@ CREATE OR REPLACE FUNCTION public.protect_submission_grading()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = ''
+SET search_path = public
 AS $$
 BEGIN
     IF auth.uid() IS NOT NULL AND public.current_user_role() = 'student' THEN
@@ -1172,7 +1172,7 @@ RETURNS TABLE (
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = ''
+SET search_path = public
 AS $$
     SELECT
         a.id,
@@ -1223,7 +1223,7 @@ RETURNS TABLE (
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
-SET search_path = ''
+SET search_path = public
 AS $$
     SELECT
         COALESCE(m.sheet_id, m."sheetId", m.id) AS sheet_id,
@@ -1256,7 +1256,7 @@ CREATE OR REPLACE FUNCTION public.notify_assignment_teacher(
 RETURNS VOID
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = ''
+SET search_path = public
 AS $$
 DECLARE
     v_teacher_id TEXT;
@@ -1304,269 +1304,9 @@ BEGIN
     );
 END;
 $$;
-
--- Students receive quiz questions without the answer key. Correct answers remain
--- in quizzes.questions and are only read by this server-side grading function.
-CREATE OR REPLACE FUNCTION public.get_student_quizzes()
-RETURNS TABLE (
-    id TEXT,
-    quiz_id TEXT,
-    title TEXT,
-    course_id TEXT,
-    course_name TEXT,
-    quiz_date TEXT,
-    duration_minutes INTEGER,
-    question_count INTEGER,
-    questions JSONB,
-    teacher_id TEXT,
-    created_at TIMESTAMPTZ
-)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = ''
-AS $
-    SELECT
-        q.id,
-        COALESCE(q.quiz_id, q."quizId", q.id),
-        q.title,
-        COALESCE(q.course_id, q."courseId"),
-        COALESCE(q.course_name, q."courseName", ''),
-        q.date,
-        COALESCE(q.duration_minutes, q."durationMinutes", 15),
-        CASE
-            WHEN jsonb_typeof(q.questions) = 'array'
-                THEN jsonb_array_length(q.questions)
-            ELSE 0
-        END,
-        CASE
-            WHEN jsonb_typeof(q.questions) = 'array' THEN COALESCE(
-                (
-                    SELECT jsonb_agg(
-                        jsonb_build_object(
-                            'question', item -> 'question',
-                            'options', item -> 'options'
-                        )
-                        ORDER BY ord
-                    )
-                    FROM jsonb_array_elements(q.questions)
-                        WITH ORDINALITY AS x(item, ord)
-                ),
-                '[]'::jsonb
-            )
-            ELSE '[]'::jsonb
-        END,
-        COALESCE(q.teacher_id, q."teacherId"),
-        COALESCE(q.created_at, q."createdAt")
-    FROM public.quizzes q
-    WHERE public.is_active_authenticated()
-      AND public.current_user_role() = 'student'
-      AND (
-          EXISTS (
-              SELECT 1
-              FROM public.enrollments e
-              WHERE COALESCE(e.course_id, e."courseId")
-                    = COALESCE(q.course_id, q."courseId")
-                AND COALESCE(e.student_id, e."studentId") = auth.uid()::text
-          )
-          OR EXISTS (
-              SELECT 1
-              FROM public.courses c
-              WHERE COALESCE(c.id, c.course_id, c."courseId")
-                    = COALESCE(q.course_id, q."courseId")
-                AND (
-                    COALESCE(c.student_ids, '[]'::jsonb) ? auth.uid()::text
-                    OR COALESCE(c."studentIds", '[]'::jsonb) ? auth.uid()::text
-                )
-          )
-      )
-    ORDER BY q.date NULLS LAST, q.created_at DESC;
-$;
-
--- Score calculation happens in Postgres; clients send selected option indexes only.
-CREATE OR REPLACE FUNCTION public.submit_quiz_attempt(
-    p_quiz_id TEXT,
-    p_answers JSONB
-)
-RETURNS TABLE (
-    score INTEGER,
-    total INTEGER,
-    submitted_at TIMESTAMPTZ
-)
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $
-DECLARE
-    v_quiz public.quizzes%ROWTYPE;
-    v_questions JSONB;
-    v_total INTEGER;
-    v_score INTEGER := 0;
-    v_selected INTEGER;
-    v_correct INTEGER;
-    v_options JSONB;
-    v_course_id TEXT;
-    v_now TIMESTAMPTZ := NOW();
-    i INTEGER;
-BEGIN
-    IF auth.uid() IS NULL
-       OR public.current_user_role() IS DISTINCT FROM 'student'
-       OR NOT public.is_active_authenticated() THEN
-        RAISE EXCEPTION 'An active student account is required.'
-            USING ERRCODE = '42501';
-    END IF;
-
-    IF jsonb_typeof(p_answers) IS DISTINCT FROM 'array' THEN
-        RAISE EXCEPTION 'Answers must be a JSON array.'
-            USING ERRCODE = '22023';
-    END IF;
-
-    SELECT q.*
-    INTO v_quiz
-    FROM public.quizzes q
-    WHERE q.id = p_quiz_id
-       OR q.quiz_id = p_quiz_id
-       OR q."quizId" = p_quiz_id
-    LIMIT 1;
-
-    IF NOT FOUND THEN
-        RAISE EXCEPTION 'Quiz not found.'
-            USING ERRCODE = '22023';
-    END IF;
-
-    v_questions := v_quiz.questions;
-    IF jsonb_typeof(v_questions) IS DISTINCT FROM 'array' THEN
-        RAISE EXCEPTION 'Quiz questions are not configured correctly.'
-            USING ERRCODE = '22023';
-    END IF;
-
-    v_total := jsonb_array_length(v_questions);
-    IF jsonb_array_length(p_answers) <> v_total THEN
-        RAISE EXCEPTION 'Submit one answer entry for each quiz question.'
-            USING ERRCODE = '22023';
-    END IF;
-
-    v_course_id := COALESCE(v_quiz.course_id, v_quiz."courseId");
-    IF NOT EXISTS (
-        SELECT 1
-        FROM public.enrollments e
-        WHERE COALESCE(e.course_id, e."courseId") = v_course_id
-          AND COALESCE(e.student_id, e."studentId") = auth.uid()::text
-    ) AND NOT EXISTS (
-        SELECT 1
-        FROM public.courses c
-        WHERE COALESCE(c.id, c.course_id, c."courseId") = v_course_id
-          AND (
-              COALESCE(c.student_ids, '[]'::jsonb) ? auth.uid()::text
-              OR COALESCE(c."studentIds", '[]'::jsonb) ? auth.uid()::text
-          )
-    ) THEN
-        RAISE EXCEPTION 'You are not enrolled in this quiz course.'
-            USING ERRCODE = '42501';
-    END IF;
-
-    -- Serialize attempts for this student/quiz even if a legacy duplicate
-    -- prevented creation of the unique index during migration.
-    PERFORM pg_advisory_xact_lock(
-        hashtext(v_quiz.id || ':' || auth.uid()::text)::bigint
-    );
-    IF EXISTS (
-        SELECT 1
-        FROM public.quiz_results r
-        WHERE COALESCE(r.quiz_id, r."quizId") = v_quiz.id
-          AND COALESCE(r.student_id, r."studentId") = auth.uid()::text
-    ) THEN
-        RAISE EXCEPTION 'You have already submitted this quiz.'
-            USING ERRCODE = '23505';
-    END IF;
-
-    IF v_total > 0 THEN
-        FOR i IN 0..(v_total - 1) LOOP
-            v_selected := NULLIF(p_answers ->> i, '')::INTEGER;
-            v_options := v_questions -> i -> 'options';
-            v_correct := NULLIF(
-                COALESCE(
-                    v_questions -> i ->> 'correctIndex',
-                    v_questions -> i ->> 'correct_index'
-                ),
-                ''
-            )::INTEGER;
-
-            IF v_selected IS NOT NULL
-               AND (
-                   jsonb_typeof(v_options) IS DISTINCT FROM 'array'
-                   OR v_selected < 0
-                   OR v_selected >= jsonb_array_length(v_options)
-               ) THEN
-                RAISE EXCEPTION 'An answer contains an invalid option index.'
-                    USING ERRCODE = '22023';
-            END IF;
-
-            IF v_selected IS NOT NULL AND v_selected = v_correct THEN
-                v_score := v_score + 1;
-            END IF;
-        END LOOP;
-    END IF;
-
-    INSERT INTO public.quiz_results (
-        id,
-        "quizId",
-        quiz_id,
-        "studentId",
-        student_id,
-        score,
-        total,
-        "submittedAt",
-        submitted_at
-    )
-    VALUES (
-        gen_random_uuid()::text,
-        v_quiz.id,
-        v_quiz.id,
-        auth.uid()::text,
-        auth.uid()::text,
-        v_score,
-        v_total,
-        v_now,
-        v_now
-    );
-
-    RETURN QUERY SELECT v_score, v_total, v_now;
-EXCEPTION
-    WHEN unique_violation THEN
-        RAISE EXCEPTION 'You have already submitted this quiz.'
-            USING ERRCODE = '23505';
-END;
-$;
-
--- Exposed RPCs are callable only by signed-in users; helper functions are
--- deliberately not executable by anon or PUBLIC.
-REVOKE ALL ON FUNCTION public.current_user_role() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.is_admin() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.is_active_authenticated() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.handle_new_user() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.protect_profile_privileged_fields() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.protect_submission_grading() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.get_student_attendance() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.get_student_marks() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.notify_assignment_teacher(TEXT, TEXT, TEXT) FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.get_student_quizzes() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.submit_quiz_attempt(TEXT, JSONB) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.current_user_role() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.is_active_authenticated() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_student_attendance() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_student_marks() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.notify_assignment_teacher(TEXT, TEXT, TEXT) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.get_student_quizzes() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.submit_quiz_attempt(TEXT, JSONB) TO authenticated;
-DO $
-BEGIN
-    IF to_regprocedure('public.rls_auto_enable()') IS NOT NULL THEN
-        EXECUTE 'REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated';
-    END IF;
-END;
-$;
 -- -----------------------------------------------------------------------------
 -- 4. HARDENED ROW LEVEL SECURITY POLICIES
 -- -----------------------------------------------------------------------------
@@ -1745,7 +1485,6 @@ USING (
 -- 4.5 ASSIGNMENTS
 DROP POLICY IF EXISTS "Assignments readable by authenticated users" ON public.assignments;
 DROP POLICY IF EXISTS "Teachers and Admins can manage assignments" ON public.assignments;
-DROP POLICY IF EXISTS "StudyMate assignments access" ON public.assignments;
 DROP POLICY IF EXISTS "Assignments readable by active users" ON public.assignments;
 DROP POLICY IF EXISTS "Teachers create own assignments or Admins" ON public.assignments;
 DROP POLICY IF EXISTS "Teachers update own assignments or Admins" ON public.assignments;
@@ -1889,7 +1628,6 @@ USING (
 -- 4.7 ATTENDANCE (Strict cross-student isolation; legacy JSONB read via get_student_attendance())
 DROP POLICY IF EXISTS "Attendance readable by authenticated users" ON public.attendance;
 DROP POLICY IF EXISTS "Teachers and Admins can manage attendance" ON public.attendance;
-DROP POLICY IF EXISTS "StudyMate attendance access" ON public.attendance;
 DROP POLICY IF EXISTS "Attendance scoped read" ON public.attendance;
 DROP POLICY IF EXISTS "Teachers create own attendance or Admins" ON public.attendance;
 DROP POLICY IF EXISTS "Teachers update own attendance or Admins" ON public.attendance;
@@ -2045,24 +1783,16 @@ USING (
     )
 );
 -- 4.10 QUIZZES
--- Students must use get_student_quizzes() so correctIndex is never returned.
 DROP POLICY IF EXISTS "Quizzes readable by authenticated users" ON public.quizzes;
-DROP POLICY IF EXISTS "StudyMate quizzes access" ON public.quizzes;
 DROP POLICY IF EXISTS "Teachers and Admins can manage quizzes" ON public.quizzes;
 DROP POLICY IF EXISTS "Quizzes readable by active users" ON public.quizzes;
 DROP POLICY IF EXISTS "Teachers create own quizzes or Admins" ON public.quizzes;
 DROP POLICY IF EXISTS "Teachers update own quizzes or Admins" ON public.quizzes;
 DROP POLICY IF EXISTS "Teachers delete own quizzes or Admins" ON public.quizzes;
-CREATE POLICY "Quizzes visible to owners and admins"
+CREATE POLICY "Quizzes readable by active users"
 ON public.quizzes FOR SELECT
 TO authenticated
-USING (
-    public.is_admin()
-    OR (
-        public.current_user_role() = 'teacher'
-        AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
-    )
-);
+USING (public.is_active_authenticated());
 CREATE POLICY "Teachers create own quizzes or Admins"
 ON public.quizzes FOR INSERT
 TO authenticated
@@ -2100,7 +1830,7 @@ USING (
         AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
     )
 );
--- 4.11 QUIZ RESULTS (students submit answers to server-side grading RPC)
+-- 4.11 QUIZ RESULTS (Students insert own attempt once; cannot tamper/update own score)
 DROP POLICY IF EXISTS "Quiz results readable by student or teachers" ON public.quiz_results;
 DROP POLICY IF EXISTS "Students can insert own quiz result" ON public.quiz_results;
 DROP POLICY IF EXISTS "Students and teachers can update quiz results" ON public.quiz_results;
@@ -2108,7 +1838,6 @@ DROP POLICY IF EXISTS "Quiz results scoped read" ON public.quiz_results;
 DROP POLICY IF EXISTS "Students insert own quiz result" ON public.quiz_results;
 DROP POLICY IF EXISTS "Teachers and Admins update quiz results" ON public.quiz_results;
 DROP POLICY IF EXISTS "Teachers and Admins delete quiz results" ON public.quiz_results;
-DROP POLICY IF EXISTS "Teachers and Admins insert quiz results" ON public.quiz_results;
 CREATE POLICY "Quiz results scoped read"
 ON public.quiz_results FOR SELECT
 TO authenticated
@@ -2128,23 +1857,12 @@ USING (
         )
     )
 );
-CREATE POLICY "Teachers and Admins insert quiz results"
+CREATE POLICY "Students insert own quiz result"
 ON public.quiz_results FOR INSERT
 TO authenticated
 WITH CHECK (
-    public.is_admin()
-    OR (
-        public.current_user_role() = 'teacher'
-        AND EXISTS (
-            SELECT 1 FROM public.quizzes q
-            WHERE (
-                q.id = COALESCE(quiz_results.quiz_id, quiz_results."quizId")
-                OR q.quiz_id = COALESCE(quiz_results.quiz_id, quiz_results."quizId")
-                OR q."quizId" = COALESCE(quiz_results.quiz_id, quiz_results."quizId")
-            )
-              AND COALESCE(q.teacher_id, q."teacherId") = auth.uid()::text
-        )
-    )
+    public.current_user_role() = 'student'
+    AND COALESCE(student_id, "studentId") = auth.uid()::text
 );
 CREATE POLICY "Teachers and Admins update quiz results"
 ON public.quiz_results FOR UPDATE

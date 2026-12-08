@@ -6,8 +6,7 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
-import 'package:study_mate/core/services/supabase_service.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/models/quiz.dart';
 
 /// Timed multiple-choice quiz runner extracted from [QuizzesScreen].
@@ -28,7 +27,6 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
   Timer? _timer;
   int _index = 0;
   int _score = 0;
-  int _resultTotal = 0;
   bool _finished = false;
   bool _saving = false;
 
@@ -37,7 +35,6 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
     super.initState();
 
     _questions = widget.quiz.questions;
-    _resultTotal = _questions.length;
     _answers = List<int?>.filled(_questions.length, null);
 
     final minutes = widget.quiz.durationMinutes;
@@ -70,47 +67,34 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
   Future<void> _submit() async {
     if (_finished || _saving) return;
     _timer?.cancel();
-    setState(() => _saving = true);
 
-    try {
-      // The client sends selected option indexes only. The database calculates
-      // the score using the hidden correctIndex values.
-      final response = await SupabaseService.client.rpc(
-        'submit_quiz_attempt',
-        params: {
-          'p_quiz_id': widget.quiz.id,
-          'p_answers': _answers,
-        },
-      );
-
-      final dynamic first = response is List
-          ? (response.isNotEmpty ? response.first : null)
-          : response;
-      if (first is! Map) {
-        throw const AuthException('The server did not return a quiz result.');
+    var score = 0;
+    for (var i = 0; i < _questions.length; i++) {
+      if (_answers[i] != null && _answers[i] == _questions[i].correctIndex) {
+        score++;
       }
-      final row = Map<String, dynamic>.from(first);
-      if (!mounted) return;
-      setState(() {
-        _score = int.tryParse(row['score']?.toString() ?? '') ?? 0;
-        _resultTotal = int.tryParse(row['total']?.toString() ?? '') ??
-            _questions.length;
-        _saving = false;
-        _finished = true;
-      });
-    } on AuthException catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      UiHelper.showSnackBar(context, e.message, isSuccess: false);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      UiHelper.showSnackBar(
-        context,
-        'Could not submit your quiz. Please check your connection and retry.',
-        isSuccess: false,
+    }
+
+    setState(() {
+      _score = score;
+      _saving = true;
+    });
+
+    final uid = AppDataStore.instance.currentUser?.id;
+    if (uid != null) {
+      AppDataStore.instance.submitQuizResult(
+        quizId: widget.quiz.id,
+        studentId: uid,
+        score: score,
+        total: _questions.length,
       );
     }
+
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _finished = true;
+    });
   }
 
   Future<void> _confirmSubmit() async {
@@ -370,7 +354,7 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
   }
 
   Widget _resultView() {
-    final total = _resultTotal;
+    final total = _questions.length;
     final percent = total == 0 ? 0 : (_score * 100 / total).round();
     final good = percent >= 50;
 
@@ -420,7 +404,7 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
               const SizedBox(height: 30),
               AppButton(
                 label: 'Done',
-                onPressed: () => Navigator.pop(context, true),
+                onPressed: () => Navigator.pop(context),
               ),
             ],
           ),

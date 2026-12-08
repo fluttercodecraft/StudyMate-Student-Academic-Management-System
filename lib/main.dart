@@ -1,8 +1,7 @@
+
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'package:study_mate/core/config/supabase_config.dart';
 import 'package:study_mate/core/theme/app_theme.dart';
 import 'package:study_mate/features/splash/splash_screen.dart';
 import 'package:study_mate/navigation/app_routes.dart';
@@ -10,17 +9,28 @@ import 'package:study_mate/navigation/app_routes.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Local .env is optional: CI and hosted builds can use the safe defaults.
-  try {
-    await dotenv.load(fileName: '.env');
-  } catch (error) {
-    debugPrint('StudyMate .env not loaded; using configured defaults: $error');
-  }
-
   await Supabase.initialize(
-    url: SupabaseConfig.supabaseUrl,
-    publishableKey: SupabaseConfig.supabasePublishableKey,
+    url: 'https://iabghehjetpnwfiyjedv.supabase.co',
+    anonKey: 'sb_publishable_jhdLXIRlASsR9z07D-rEtQ_ZBMNgqS7',
   );
+
+  // Test Supabase database connection
+  try {
+    final response = await Supabase.instance.client
+        .from('profiles')
+        .select()
+        .limit(1);
+
+    debugPrint('================================');
+    debugPrint('SUPABASE DATABASE CONNECTED!');
+    debugPrint('Profiles response: $response');
+    debugPrint('================================');
+  } catch (error) {
+    debugPrint('================================');
+    debugPrint('SUPABASE DATABASE ERROR!');
+    debugPrint('$error');
+    debugPrint('================================');
+  }
 
   runApp(const StudyMateApp());
 }

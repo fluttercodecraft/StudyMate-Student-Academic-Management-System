@@ -13,7 +13,8 @@ class SupabaseService {
     try {
       await Supabase.initialize(
         url: SupabaseConfig.supabaseUrl,
-        publishableKey: SupabaseConfig.supabasePublishableKey,
+        // ignore: deprecated_member_use
+        anonKey: SupabaseConfig.supabaseAnonKey,
       );
       debugPrint('Supabase initialized successfully.');
     } catch (e) {
