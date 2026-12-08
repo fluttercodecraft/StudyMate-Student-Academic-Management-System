@@ -57,6 +57,7 @@ DROP POLICY IF EXISTS "Users delete own notifications" ON public.notifications;
 DROP POLICY IF EXISTS "Enrollments scoped read" ON public.enrollments;
 DROP POLICY IF EXISTS "Students enroll themselves" ON public.enrollments;
 DROP POLICY IF EXISTS "Students unenroll themselves or owning Teacher/Admin deletes" ON public.enrollments;
+DROP POLICY IF EXISTS "Active users read profile images" ON storage.objects;
 DROP POLICY IF EXISTS "Users upload own profile image" ON storage.objects;
 DROP POLICY IF EXISTS "Users update own profile image" ON storage.objects;
 DROP POLICY IF EXISTS "Users delete own profile image" ON storage.objects;
@@ -130,4 +131,8 @@ DROP FUNCTION IF EXISTS public._pick_sync_int;
 DROP FUNCTION IF EXISTS public._pick_sync_numeric;
 DROP FUNCTION IF EXISTS public._pick_sync_bigint;
 DROP FUNCTION IF EXISTS public._pick_sync_ts;
+-- Restore legacy public bucket flags only if you intentionally need old public URLs.
+-- This also restores public object access and is NOT recommended for production.
+UPDATE storage.buckets SET public = TRUE
+WHERE name IN ('profile-images', 'assignment-files', 'study-materials');
 COMMIT;
