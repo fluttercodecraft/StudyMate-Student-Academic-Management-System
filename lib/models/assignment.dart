@@ -35,6 +35,7 @@ class AssignmentSubmissionModel {
   final String studentName;
   final String submissionText;
   final String? fileName;
+  final String? filePath;
   final DateTime submittedAt;
   final num? marks;
   final String? feedback;
@@ -46,6 +47,7 @@ class AssignmentSubmissionModel {
     required this.studentName,
     required this.submissionText,
     this.fileName,
+    this.filePath,
     required this.submittedAt,
     this.marks,
     this.feedback,
@@ -65,6 +67,7 @@ class AssignmentSubmissionModel {
       studentName: studentName,
       submissionText: submissionText ?? this.submissionText,
       fileName: fileName ?? this.fileName,
+      filePath: filePath ?? this.filePath,
       submittedAt: submittedAt ?? this.submittedAt,
       marks: marks ?? this.marks,
       feedback: feedback ?? this.feedback,
