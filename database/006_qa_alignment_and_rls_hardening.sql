@@ -122,7 +122,9 @@ CREATE INDEX IF NOT EXISTS idx_assignments_academic ON public.assignments (depar
 -- 1.8 ASSIGNMENT SUBMISSIONS: add updatedAt + sync IDs + prevent duplicates cleanly
 ALTER TABLE public.assignment_submissions
     ADD COLUMN IF NOT EXISTS "updatedAt" TIMESTAMPTZ DEFAULT NOW(),
-    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW(),
+    ADD COLUMN IF NOT EXISTS file_path TEXT,
+    ADD COLUMN IF NOT EXISTS file_size BIGINT;
 UPDATE public.assignment_submissions
 SET
     "assignmentId" = NULLIF(COALESCE(NULLIF("assignmentId", ''), NULLIF(assignment_id, '')), ''),
