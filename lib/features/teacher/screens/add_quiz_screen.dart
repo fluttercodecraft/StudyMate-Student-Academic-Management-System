@@ -174,12 +174,6 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
     }
   }
 
-    if (!mounted) return;
-    setState(() => _saving = false);
-    UiHelper.showSnackBar(context, 'Quiz created.', isSuccess: true);
-    Navigator.pop(context);
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
