@@ -200,13 +200,14 @@ SET
     note_id = COALESCE(note_id, "noteId", id),
     content = COALESCE(content, description),
     description = COALESCE(description, content),
-    "hasFile" = COALESCE("hasFile", has_file, ("fileName" IS NOT NULL OR file_name IS NOT NULL OR "fileData" IS NOT NULL OR file_data IS NOT NULL)),
-    has_file = COALESCE(has_file, "hasFile", ("fileName" IS NOT NULL OR file_name IS NOT NULL OR "fileData" IS NOT NULL OR file_data IS NOT NULL)),
+    "hasFile" = "hasFile" OR has_file OR ("fileName" IS NOT NULL OR file_name IS NOT NULL OR "fileData" IS NOT NULL OR file_data IS NOT NULL),
+    has_file = has_file OR "hasFile" OR ("fileName" IS NOT NULL OR file_name IS NOT NULL OR "fileData" IS NOT NULL OR file_data IS NOT NULL),
     "courseId" = NULLIF(COALESCE(NULLIF("courseId", ''), NULLIF(course_id, '')), ''),
     course_id = NULLIF(COALESCE(NULLIF(course_id, ''), NULLIF("courseId", '')), ''),
     "teacherId" = NULLIF(COALESCE(NULLIF("teacherId", ''), NULLIF(teacher_id, '')), ''),
     teacher_id = NULLIF(COALESCE(NULLIF(teacher_id, ''), NULLIF("teacherId", '')), '')
 WHERE "noteId" IS NULL
+   OR "fileName" IS NOT NULL OR file_name IS NOT NULL OR "fileData" IS NOT NULL OR file_data IS NOT NULL
    OR note_id IS NULL
    OR content IS NULL
    OR "courseId" = ''
@@ -672,28 +673,28 @@ BEGIN
     NEW."courseId" := v_course;
     NEW.teacher_id := v_teacher;
     NEW."teacherId" := v_teacher;
+    -- subject, course_name and "courseName" always hold the same value
+    IF v_upd AND NEW.subject IS DISTINCT FROM OLD.subject THEN
+        v_cname := NULLIF(NEW.subject, '');
+    ELSIF v_upd AND (NEW.course_name IS DISTINCT FROM OLD.course_name OR NEW."courseName" IS DISTINCT FROM OLD."courseName") THEN
+        v_cname := public._pick_sync_text(v_upd, OLD.course_name, NEW.course_name, OLD."courseName", NEW."courseName");
+    ELSE
+        v_cname := COALESCE(NULLIF(NEW.subject, ''), v_cname);
+    END IF;
+    NEW.subject := v_cname;
     NEW.course_name := v_cname;
     NEW."courseName" := v_cname;
-    NEW.subject := CASE
-        WHEN v_upd AND (NEW.subject IS DISTINCT FROM OLD.subject) AND (NEW.course_name IS NOT DISTINCT FROM OLD.course_name) AND (NEW."courseName" IS NOT DISTINCT FROM OLD."courseName")
-            THEN NULLIF(NEW.subject, '')
-        ELSE COALESCE(NULLIF(NEW.subject, ''), v_cname)
-    END;
-    IF NEW.subject IS DISTINCT FROM v_cname AND (NEW.subject IS DISTINCT FROM OLD.subject OR v_cname IS NULL) THEN
-        NEW.course_name := NEW.subject;
-        NEW."courseName" := NEW.subject;
+    -- teacher, teacher_name and "teacherName" always hold the same value
+    IF v_upd AND NEW.teacher IS DISTINCT FROM OLD.teacher THEN
+        v_tname := NULLIF(NEW.teacher, '');
+    ELSIF v_upd AND (NEW.teacher_name IS DISTINCT FROM OLD.teacher_name OR NEW."teacherName" IS DISTINCT FROM OLD."teacherName") THEN
+        v_tname := public._pick_sync_text(v_upd, OLD.teacher_name, NEW.teacher_name, OLD."teacherName", NEW."teacherName");
+    ELSE
+        v_tname := COALESCE(NULLIF(NEW.teacher, ''), v_tname);
     END IF;
+    NEW.teacher := v_tname;
     NEW.teacher_name := v_tname;
     NEW."teacherName" := v_tname;
-    NEW.teacher := CASE
-        WHEN v_upd AND (NEW.teacher IS DISTINCT FROM OLD.teacher) AND (NEW.teacher_name IS NOT DISTINCT FROM OLD.teacher_name) AND (NEW."teacherName" IS NOT DISTINCT FROM OLD."teacherName")
-            THEN NULLIF(NEW.teacher, '')
-        ELSE COALESCE(NULLIF(NEW.teacher, ''), v_tname)
-    END;
-    IF NEW.teacher IS DISTINCT FROM v_tname AND (NEW.teacher IS DISTINCT FROM OLD.teacher OR v_tname IS NULL) THEN
-        NEW.teacher_name := NEW.teacher;
-        NEW."teacherName" := NEW.teacher;
-    END IF;
     NEW.start_at := v_start;
     NEW."startAt" := v_start;
     NEW.end_at := v_end;
@@ -1026,8 +1027,9 @@ BEGIN
         NEW.raw_user_meta_data->>'subject',
         NEW.raw_user_meta_data->>'profile_image_url',
         NEW.raw_user_meta_data->>'profile_image_url',
-        TRUE,
-        TRUE
+        -- self-registered teachers wait for admin approval
+        (resolved_role <> 'teacher' OR app_role = 'teacher'),
+        (resolved_role <> 'teacher' OR app_role = 'teacher')
     )
     ON CONFLICT (id) DO UPDATE SET
         name = EXCLUDED.name,
@@ -1088,6 +1090,13 @@ SET search_path = public
 AS $$
 BEGIN
     IF auth.uid() IS NOT NULL AND NOT public.is_admin() THEN
+        IF TG_OP = 'INSERT' THEN
+            IF lower(NEW.role) = 'teacher' THEN
+                NEW.is_active := FALSE;
+                NEW."isActive" := FALSE;
+            END IF;
+            RETURN NEW;
+        END IF;
         IF NEW.role IS DISTINCT FROM OLD.role THEN
             RAISE EXCEPTION 'Only administrators may change user roles.'
                 USING ERRCODE = '42501';
@@ -1107,7 +1116,7 @@ END;
 $$;
 DROP TRIGGER IF EXISTS trg_protect_profile_privileged_fields ON public.profiles;
 CREATE TRIGGER trg_protect_profile_privileged_fields
-    BEFORE UPDATE ON public.profiles
+    BEFORE INSERT OR UPDATE ON public.profiles
     FOR EACH ROW EXECUTE FUNCTION public.protect_profile_privileged_fields();
 -- Prevent students from grading/modifying marks or feedback on their own submissions
 CREATE OR REPLACE FUNCTION public.protect_submission_grading()
@@ -1118,6 +1127,13 @@ SET search_path = public
 AS $$
 BEGIN
     IF auth.uid() IS NOT NULL AND public.current_user_role() = 'student' THEN
+        IF TG_OP = 'UPDATE' AND (OLD.marks IS NOT NULL OR OLD.feedback IS NOT NULL) THEN
+            RAISE EXCEPTION 'Graded submissions cannot be changed.'
+                USING ERRCODE = '42501';
+        END IF;
+        -- the server, not the phone, decides when work was submitted
+        NEW.submitted_at := NOW();
+        NEW."submittedAt" := NOW();
         IF TG_OP = 'INSERT' THEN
             IF NEW.marks IS NOT NULL OR NEW.feedback IS NOT NULL THEN
                 RAISE EXCEPTION 'Students cannot set marks or feedback.'
@@ -1273,7 +1289,7 @@ BEGIN
         "isRead", is_read
     )
     VALUES (
-        uuid_generate_v4()::text,
+        gen_random_uuid()::text,
         v_teacher_id,
         v_teacher_id,
         auth.uid()::text,
@@ -1323,7 +1339,7 @@ WITH CHECK (
 CREATE POLICY "Profiles self update"
 ON public.profiles FOR UPDATE
 TO authenticated
-USING (auth.uid() = id AND COALESCE(is_active, "isActive", TRUE) = TRUE)
+USING (auth.uid() = id)  -- role, status and email are guarded by trigger
 WITH CHECK (auth.uid() = id);
 CREATE POLICY "Admins manage all profiles"
 ON public.profiles FOR ALL
@@ -2118,70 +2134,7 @@ COMMIT;
 -- =============================================================================
 -- ROLLBACK & MANUAL DATA MIGRATION NOTES (DO NOT RUN WITH MAIN MIGRATION)
 -- =============================================================================
--- Rollback (if policies/triggers need reverting without losing newly created data):
---   1. Drop new triggers added by this script:
---      DROP TRIGGER IF EXISTS trg_protect_profile_privileged_fields ON public.profiles;
---      DROP TRIGGER IF EXISTS trg_protect_submission_grading ON public.assignment_submissions;
---      DROP TRIGGER IF EXISTS trg_sync_profiles_columns ON public.profiles;
---      DROP TRIGGER IF EXISTS trg_sync_departments_columns ON public.departments;
---      DROP TRIGGER IF EXISTS trg_sync_courses_columns ON public.courses;
---      DROP TRIGGER IF EXISTS trg_sync_classes_columns ON public.classes;
---      DROP TRIGGER IF EXISTS trg_sync_assignments_columns ON public.assignments;
---      DROP TRIGGER IF EXISTS trg_sync_submissions_columns ON public.assignment_submissions;
---      DROP TRIGGER IF EXISTS trg_sync_attendance_columns ON public.attendance;
---      DROP TRIGGER IF EXISTS trg_sync_marks_columns ON public.marks;
---      DROP TRIGGER IF EXISTS trg_sync_notes_columns ON public.notes;
---      DROP TRIGGER IF EXISTS trg_sync_quizzes_columns ON public.quizzes;
---      DROP TRIGGER IF EXISTS trg_sync_quiz_results_columns ON public.quiz_results;
---      DROP TRIGGER IF EXISTS trg_sync_notifications_columns ON public.notifications;
---      DROP TRIGGER IF EXISTS trg_sync_enrollments_columns ON public.enrollments;
---      DROP TRIGGER IF EXISTS set_departments_updated_at ON public.departments;
---      DROP TRIGGER IF EXISTS set_semesters_updated_at ON public.semesters;
---      DROP TRIGGER IF EXISTS set_subjects_updated_at ON public.subjects;
---      DROP TRIGGER IF EXISTS set_classes_updated_at ON public.classes;
---      DROP TRIGGER IF EXISTS set_assignments_updated_at ON public.assignments;
---      DROP TRIGGER IF EXISTS set_submissions_updated_at ON public.assignment_submissions;
---      DROP TRIGGER IF EXISTS set_attendance_updated_at ON public.attendance;
---      DROP TRIGGER IF EXISTS set_marks_updated_at ON public.marks;
---      DROP TRIGGER IF EXISTS set_notes_updated_at ON public.notes;
---      DROP TRIGGER IF EXISTS set_quizzes_updated_at ON public.quizzes;
---      DROP TRIGGER IF EXISTS set_quiz_results_updated_at ON public.quiz_results;
---      DROP TRIGGER IF EXISTS set_notifications_updated_at ON public.notifications;
---      DROP TRIGGER IF EXISTS set_enrollments_updated_at ON public.enrollments;
---   2. Drop helper RPCs & functions (and optionally NOT VALID FKs if needed):
---      DROP FUNCTION IF EXISTS public.get_student_attendance();
---      DROP FUNCTION IF EXISTS public.get_student_marks();
---      DROP FUNCTION IF EXISTS public.notify_assignment_teacher(TEXT, TEXT, TEXT);
---      DROP FUNCTION IF EXISTS public.protect_profile_privileged_fields();
---      DROP FUNCTION IF EXISTS public.protect_submission_grading();
---      DROP FUNCTION IF EXISTS public.handle_updated_at_dual();
---      DROP FUNCTION IF EXISTS public.sync_profiles_columns();
---      DROP FUNCTION IF EXISTS public.sync_departments_columns();
---      DROP FUNCTION IF EXISTS public.sync_courses_columns();
---      DROP FUNCTION IF EXISTS public.sync_classes_columns();
---      DROP FUNCTION IF EXISTS public.sync_assignments_columns();
---      DROP FUNCTION IF EXISTS public.sync_submissions_columns();
---      DROP FUNCTION IF EXISTS public.sync_attendance_columns();
---      DROP FUNCTION IF EXISTS public.sync_marks_columns();
---      DROP FUNCTION IF EXISTS public.sync_notes_columns();
---      DROP FUNCTION IF EXISTS public.sync_quizzes_columns();
---      DROP FUNCTION IF EXISTS public.sync_quiz_results_columns();
---      DROP FUNCTION IF EXISTS public.sync_notifications_columns();
---      DROP FUNCTION IF EXISTS public.sync_enrollments_columns();
---      DROP FUNCTION IF EXISTS public._pick_sync_text(BOOLEAN, TEXT, TEXT, TEXT, TEXT);
---      DROP FUNCTION IF EXISTS public._pick_sync_bool(BOOLEAN, BOOLEAN, BOOLEAN, BOOLEAN, BOOLEAN, BOOLEAN);
---      DROP FUNCTION IF EXISTS public._pick_sync_int(BOOLEAN, INTEGER, INTEGER, INTEGER, INTEGER, INTEGER);
---      DROP FUNCTION IF EXISTS public._pick_sync_numeric(BOOLEAN, NUMERIC, NUMERIC, NUMERIC, NUMERIC, NUMERIC);
---      DROP FUNCTION IF EXISTS public._pick_sync_bigint(BOOLEAN, BIGINT, BIGINT, BIGINT, BIGINT);
---      DROP FUNCTION IF EXISTS public._pick_sync_ts(BOOLEAN, TIMESTAMPTZ, TIMESTAMPTZ, TIMESTAMPTZ, TIMESTAMPTZ);
---      DROP FUNCTION IF EXISTS public.is_admin();
---      DROP FUNCTION IF EXISTS public.is_active_authenticated();
---   3. Re-run database/002_functions.sql, database/003_rls_policies.sql, and
---      database/004_storage_policies.sql to restore previous functions & policies
---      (and manually drop policies created only by migration 006 before doing so).
---   4. New tables public.semesters and public.subjects may stay empty harmlessly or be
---      removed ONLY in a scratch test DB with:
---      DROP TABLE IF EXISTS public.subjects, public.semesters;
+-- Rollback: see database/rollback/006_rollback.sql
 --
 -- Data migration / post-check steps (run manually AFTER applying migration 006):
 --   1. Provision an Administrator test account safely via SQL Editor (replace email):
