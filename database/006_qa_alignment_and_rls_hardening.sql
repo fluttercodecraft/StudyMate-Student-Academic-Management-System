@@ -2371,6 +2371,14 @@ USING (
 );
 -- -----------------------------------------------------------------------------
 -- 5. STORAGE POLICY HARDENING (storage.objects)
+-- Note: database/004_storage_policies.sql created these buckets as public.
+-- Private buckets are required for object SELECT policies to protect downloads.
+-- Existing public object URLs will stop working; clients must use authenticated
+-- downloads or short-lived signed URLs after this migration.
+UPDATE storage.buckets
+SET public = FALSE
+WHERE name IN ('profile-images', 'assignment-files', 'study-materials');
+
 -- Note: database/004_storage_policies.sql created buckets 'profile-images',
 -- 'assignment-files', and 'study-materials' with public = true. Because public
 -- buckets serve public URLs without checking storage.objects SELECT RLS, keep
@@ -2384,6 +2392,13 @@ DROP POLICY IF EXISTS "Users can delete their own profile images" ON storage.obj
 DROP POLICY IF EXISTS "Users upload own profile image" ON storage.objects;
 DROP POLICY IF EXISTS "Users update own profile image" ON storage.objects;
 DROP POLICY IF EXISTS "Users delete own profile image" ON storage.objects;
+CREATE POLICY "Active users read profile images"
+ON storage.objects FOR SELECT
+TO authenticated
+USING (
+    bucket_id = 'profile-images'
+    AND private.is_active_authenticated()
+);
 CREATE POLICY "Users upload own profile image"
 ON storage.objects FOR INSERT
 TO authenticated
@@ -2431,6 +2446,7 @@ TO authenticated
 WITH CHECK (
     bucket_id = 'assignment-files'
     AND private.is_active_authenticated()
+    AND (storage.foldername(name))[1] = auth.uid()::text
 );
 CREATE POLICY "Owners or Admins delete assignment files"
 ON storage.objects FOR DELETE
