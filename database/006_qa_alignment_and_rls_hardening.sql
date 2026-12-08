@@ -2428,6 +2428,7 @@ DROP POLICY IF EXISTS "Assignment files are accessible by authenticated users" O
 DROP POLICY IF EXISTS "Authenticated users can upload assignment files" ON storage.objects;
 DROP POLICY IF EXISTS "Users can delete their assignment files" ON storage.objects;
 DROP POLICY IF EXISTS "Assignment files read by owner, teachers, admins" ON storage.objects;
+DROP POLICY IF EXISTS "Assignment files read by owner, assigned teacher, admins" ON storage.objects;
 DROP POLICY IF EXISTS "Authenticated users upload own assignment files" ON storage.objects;
 DROP POLICY IF EXISTS "Owners or Admins delete assignment files" ON storage.objects;
 CREATE POLICY "Assignment files read by owner, assigned teacher, admins"
