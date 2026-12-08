@@ -42,11 +42,7 @@ class _TeacherQuizzesScreenState extends State<TeacherQuizzesScreen> {
     await _future;
   }
 
-  Future<void> _confirmDelete(
-    BuildContext context,
-    String id,
-    String title,
-  ) async {
+  Future<void> _confirmDelete(String id, String title) async {
     final ok = await UiHelper.confirmDialog(
       context,
       title: 'Delete quiz?',
@@ -167,7 +163,7 @@ class _TeacherQuizzesScreenState extends State<TeacherQuizzesScreen> {
                         iconBgColor: AppColors.warning.withValues(alpha: .12),
                         borderColor: AppColors.warning.withValues(alpha: .25),
                         trailing: IconButton(
-                          onPressed: () => _confirmDelete(context, id, title),
+                          onPressed: () => _confirmDelete(id, title),
                           icon: const Icon(
                             Icons.delete_outline_rounded,
                             color: AppColors.error,
