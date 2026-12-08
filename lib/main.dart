@@ -10,9 +10,27 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Supabase.initialize(
-    url: 'YOUR_SUPABASE_URL',
-    anonKey: 'YOUR_SUPABASE_PUBLISHABLE_KEY',
+    url: 'https://iabghehjetpnwfiyjedv.supabase.co',
+    anonKey: 'sb_publishable_jhdLXIRlASsR9z07D-rEtQ_ZBMNgqS7',
   );
+
+  // Test Supabase database connection
+  try {
+    final response = await Supabase.instance.client
+        .from('profiles')
+        .select()
+        .limit(1);
+
+    debugPrint('================================');
+    debugPrint('SUPABASE DATABASE CONNECTED!');
+    debugPrint('Profiles response: $response');
+    debugPrint('================================');
+  } catch (error) {
+    debugPrint('================================');
+    debugPrint('SUPABASE DATABASE ERROR!');
+    debugPrint('$error');
+    debugPrint('================================');
+  }
 
   runApp(const StudyMateApp());
 }
