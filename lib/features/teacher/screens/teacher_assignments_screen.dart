@@ -50,10 +50,7 @@ class _TeacherAssignmentsScreenState extends State<TeacherAssignmentsScreen> {
     );
   }
 
-  Future<void> _confirmDelete(
-    BuildContext context,
-    AssignmentModel assignment,
-  ) async {
+  Future<void> _confirmDelete(AssignmentModel assignment) async {
     final ok = await UiHelper.confirmDialog(
       context,
       title: 'Delete assignment?',
@@ -160,7 +157,7 @@ class _TeacherAssignmentsScreenState extends State<TeacherAssignmentsScreen> {
                         onTap: () => _viewSubmissions(assignment),
                         trailing: IconButton(
                           onPressed: () =>
-                              _confirmDelete(context, assignment),
+                              _confirmDelete(assignment),
                           icon: const Icon(
                             Icons.delete_outline_rounded,
                             color: AppColors.error,
