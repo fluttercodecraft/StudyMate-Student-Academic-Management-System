@@ -67,7 +67,7 @@ class AssignmentSubmissionModel {
       studentName: studentName,
       submissionText: submissionText ?? this.submissionText,
       fileName: fileName ?? this.fileName,
-      filePath: filePath ?? this.filePath,
+      filePath: filePath ?? filePath,
       submittedAt: submittedAt ?? this.submittedAt,
       marks: marks ?? this.marks,
       feedback: feedback ?? this.feedback,
