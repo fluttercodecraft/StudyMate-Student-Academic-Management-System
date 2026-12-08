@@ -381,19 +381,21 @@ $;
 CREATE OR REPLACE FUNCTION public.handle_updated_at()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-AS $$
+SET search_path = ''
+AS $
 BEGIN
-    NEW.updated_at := TIMEZONE('utc'::text, NOW());
+    NEW.updated_at := pg_catalog.timezone('utc'::text, pg_catalog.now());
     RETURN NEW;
 END;
-$$;
+$;
 -- For dual-column tables having both updated_at and "updatedAt"
 CREATE OR REPLACE FUNCTION public.handle_updated_at_dual()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-AS $$
+SET search_path = ''
+AS $
 DECLARE
-    now_ts TIMESTAMPTZ := TIMEZONE('utc'::text, NOW());
+    now_ts TIMESTAMPTZ := pg_catalog.timezone('utc'::text, pg_catalog.now());
 BEGIN
     NEW.updated_at := now_ts;
     NEW."updatedAt" := now_ts;
@@ -472,7 +474,8 @@ CREATE OR REPLACE FUNCTION public._pick_sync_text(
 RETURNS TEXT
 LANGUAGE sql
 IMMUTABLE
-AS $$
+SET search_path = ''
+AS $
     SELECT CASE
         WHEN is_upd AND (new_camel IS DISTINCT FROM old_camel) AND (new_snake IS NOT DISTINCT FROM old_snake)
             THEN NULLIF(new_camel, '')
@@ -492,7 +495,8 @@ CREATE OR REPLACE FUNCTION public._pick_sync_bool(
 RETURNS BOOLEAN
 LANGUAGE sql
 IMMUTABLE
-AS $$
+SET search_path = ''
+AS $
     SELECT CASE
         WHEN is_upd AND (new_camel IS DISTINCT FROM old_camel) AND (new_snake IS NOT DISTINCT FROM old_snake)
             THEN COALESCE(new_camel, default_val)
@@ -514,7 +518,8 @@ CREATE OR REPLACE FUNCTION public._pick_sync_int(
 RETURNS INTEGER
 LANGUAGE sql
 IMMUTABLE
-AS $$
+SET search_path = ''
+AS $
     SELECT CASE
         WHEN is_upd AND (new_camel IS DISTINCT FROM old_camel) AND (new_snake IS NOT DISTINCT FROM old_snake)
             THEN COALESCE(new_camel, default_val)
@@ -536,7 +541,8 @@ CREATE OR REPLACE FUNCTION public._pick_sync_numeric(
 RETURNS NUMERIC
 LANGUAGE sql
 IMMUTABLE
-AS $$
+SET search_path = ''
+AS $
     SELECT CASE
         WHEN is_upd AND (new_camel IS DISTINCT FROM old_camel) AND (new_snake IS NOT DISTINCT FROM old_snake)
             THEN COALESCE(new_camel, default_val)
@@ -557,7 +563,8 @@ CREATE OR REPLACE FUNCTION public._pick_sync_bigint(
 RETURNS BIGINT
 LANGUAGE sql
 IMMUTABLE
-AS $$
+SET search_path = ''
+AS $
     SELECT CASE
         WHEN is_upd AND (new_camel IS DISTINCT FROM old_camel) AND (new_snake IS NOT DISTINCT FROM old_snake)
             THEN new_camel
@@ -576,7 +583,8 @@ CREATE OR REPLACE FUNCTION public._pick_sync_ts(
 RETURNS TIMESTAMPTZ
 LANGUAGE sql
 STABLE
-AS $$
+SET search_path = ''
+AS $
     SELECT CASE
         WHEN is_upd AND (new_camel IS DISTINCT FROM old_camel) AND (new_snake IS NOT DISTINCT FROM old_snake)
             THEN COALESCE(new_camel, NOW())
@@ -590,7 +598,7 @@ AS $$
 $$;
 -- Explicit per-table camelCase <-> snake_case synchronization triggers (no polymorphic casts)
 CREATE OR REPLACE FUNCTION public.sync_profiles_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_img TEXT := public._pick_sync_text(v_upd, OLD.profile_image_url, NEW.profile_image_url, OLD."profileImageUrl", NEW."profileImageUrl");
@@ -611,7 +619,7 @@ CREATE TRIGGER trg_sync_profiles_columns
     BEFORE INSERT OR UPDATE ON public.profiles
     FOR EACH ROW EXECUTE FUNCTION public.sync_profiles_columns();
 CREATE OR REPLACE FUNCTION public.sync_departments_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_avail BOOLEAN := public._pick_sync_bool(
@@ -633,7 +641,7 @@ CREATE TRIGGER trg_sync_departments_columns
     BEFORE INSERT OR UPDATE ON public.departments
     FOR EACH ROW EXECUTE FUNCTION public.sync_departments_columns();
 CREATE OR REPLACE FUNCTION public.sync_courses_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_course TEXT := COALESCE(public._pick_sync_text(v_upd, OLD.course_id, NEW.course_id, OLD."courseId", NEW."courseId"), NEW.id);
@@ -668,7 +676,7 @@ CREATE TRIGGER trg_sync_courses_columns
     BEFORE INSERT OR UPDATE ON public.courses
     FOR EACH ROW EXECUTE FUNCTION public.sync_courses_columns();
 CREATE OR REPLACE FUNCTION public.sync_classes_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_class TEXT := COALESCE(public._pick_sync_text(v_upd, OLD.class_id, NEW.class_id, OLD."classId", NEW."classId"), NEW.id);
@@ -719,7 +727,7 @@ CREATE TRIGGER trg_sync_classes_columns
     BEFORE INSERT OR UPDATE ON public.classes
     FOR EACH ROW EXECUTE FUNCTION public.sync_classes_columns();
 CREATE OR REPLACE FUNCTION public.sync_assignments_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_aid TEXT := COALESCE(public._pick_sync_text(v_upd, OLD.assignment_id, NEW.assignment_id, OLD."assignmentId", NEW."assignmentId"), NEW.id);
@@ -754,7 +762,7 @@ CREATE TRIGGER trg_sync_assignments_columns
     BEFORE INSERT OR UPDATE ON public.assignments
     FOR EACH ROW EXECUTE FUNCTION public.sync_assignments_columns();
 CREATE OR REPLACE FUNCTION public.sync_submissions_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_aid TEXT := public._pick_sync_text(v_upd, OLD.assignment_id, NEW.assignment_id, OLD."assignmentId", NEW."assignmentId");
@@ -789,7 +797,7 @@ CREATE TRIGGER trg_sync_submissions_columns
     BEFORE INSERT OR UPDATE ON public.assignment_submissions
     FOR EACH ROW EXECUTE FUNCTION public.sync_submissions_columns();
 CREATE OR REPLACE FUNCTION public.sync_attendance_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_course TEXT := public._pick_sync_text(v_upd, OLD.course_id, NEW.course_id, OLD."courseId", NEW."courseId");
@@ -819,7 +827,7 @@ CREATE TRIGGER trg_sync_attendance_columns
     BEFORE INSERT OR UPDATE ON public.attendance
     FOR EACH ROW EXECUTE FUNCTION public.sync_attendance_columns();
 CREATE OR REPLACE FUNCTION public.sync_marks_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_sheet TEXT := COALESCE(public._pick_sync_text(v_upd, OLD.sheet_id, NEW.sheet_id, OLD."sheetId", NEW."sheetId"), NEW.id);
@@ -846,7 +854,7 @@ CREATE TRIGGER trg_sync_marks_columns
     BEFORE INSERT OR UPDATE ON public.marks
     FOR EACH ROW EXECUTE FUNCTION public.sync_marks_columns();
 CREATE OR REPLACE FUNCTION public.sync_notes_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_nid TEXT := COALESCE(public._pick_sync_text(v_upd, OLD.note_id, NEW.note_id, OLD."noteId", NEW."noteId"), NEW.id);
@@ -892,7 +900,7 @@ CREATE TRIGGER trg_sync_notes_columns
     BEFORE INSERT OR UPDATE ON public.notes
     FOR EACH ROW EXECUTE FUNCTION public.sync_notes_columns();
 CREATE OR REPLACE FUNCTION public.sync_quizzes_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_qid TEXT := COALESCE(public._pick_sync_text(v_upd, OLD.quiz_id, NEW.quiz_id, OLD."quizId", NEW."quizId"), NEW.id);
@@ -922,7 +930,7 @@ CREATE TRIGGER trg_sync_quizzes_columns
     BEFORE INSERT OR UPDATE ON public.quizzes
     FOR EACH ROW EXECUTE FUNCTION public.sync_quizzes_columns();
 CREATE OR REPLACE FUNCTION public.sync_quiz_results_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_qid TEXT := public._pick_sync_text(v_upd, OLD.quiz_id, NEW.quiz_id, OLD."quizId", NEW."quizId");
@@ -945,7 +953,7 @@ CREATE TRIGGER trg_sync_quiz_results_columns
     BEFORE INSERT OR UPDATE ON public.quiz_results
     FOR EACH ROW EXECUTE FUNCTION public.sync_quiz_results_columns();
 CREATE OR REPLACE FUNCTION public.sync_notifications_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_uid TEXT := public._pick_sync_text(v_upd, OLD.user_id, NEW.user_id, OLD."userId", NEW."userId");
@@ -971,7 +979,7 @@ CREATE TRIGGER trg_sync_notifications_columns
     BEFORE INSERT OR UPDATE ON public.notifications
     FOR EACH ROW EXECUTE FUNCTION public.sync_notifications_columns();
 CREATE OR REPLACE FUNCTION public.sync_enrollments_columns()
-RETURNS TRIGGER LANGUAGE plpgsql AS $$
+RETURNS TRIGGER LANGUAGE plpgsql SET search_path = '' AS $
 DECLARE
     v_upd BOOLEAN := (TG_OP = 'UPDATE');
     v_cid TEXT := public._pick_sync_text(v_upd, OLD.course_id, NEW.course_id, OLD."courseId", NEW."courseId");
