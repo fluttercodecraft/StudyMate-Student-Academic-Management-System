@@ -91,11 +91,28 @@ class AssignmentService {
       'submitted_at': DateTime.now().toUtc().toIso8601String(),
     };
 
-    final row = await _client
+    final existing = await _client
         .from('assignment_submissions')
-        .upsert(payload, onConflict: 'assignment_id,student_id')
-        .select()
-        .single();
+        .select('id,file_path')
+        .eq('assignment_id', assignment.id)
+        .eq('student_id', studentId)
+        .maybeSingle();
+
+    final Map<String, dynamic> row;
+    if (existing == null) {
+      row = await _client
+          .from('assignment_submissions')
+          .insert(payload)
+          .select()
+          .single();
+    } else {
+      row = await _client
+          .from('assignment_submissions')
+          .update(payload)
+          .eq('id', existing['id'])
+          .select()
+          .single();
+    }
 
     try {
       await _client.rpc(
