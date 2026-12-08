@@ -6,6 +6,7 @@ import 'package:study_mate/core/utils/file_helper.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/data/department_data.dart';
 import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/core/services/study_mate_auth_service.dart';
 import 'package:study_mate/features/academics/screens/academic_management_screen.dart';
 import 'package:study_mate/features/admin/screens/admin_reports_screen.dart';
 import 'package:study_mate/features/admin/screens/manage_courses_screen.dart';
@@ -20,7 +21,8 @@ class AdminDashboardScreen extends StatelessWidget {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
-  void _logout(BuildContext context) {
+  Future<void> _logout(BuildContext context) async {
+    await StudyMateAuthService.instance.signOut();
     AppDataStore.instance.logout();
     Navigator.pushAndRemoveUntil(
       context,
