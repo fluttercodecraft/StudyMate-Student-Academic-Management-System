@@ -1362,13 +1362,7 @@ AS $
     WHERE public.is_active_authenticated()
       AND public.current_user_role() = 'student'
       AND (
-          NOT EXISTS (
-              SELECT 1
-              FROM public.enrollments e
-              WHERE COALESCE(e.course_id, e."courseId")
-                    = COALESCE(q.course_id, q."courseId")
-          )
-          OR EXISTS (
+          EXISTS (
               SELECT 1
               FROM public.enrollments e
               WHERE COALESCE(e.course_id, e."courseId")
@@ -1381,8 +1375,8 @@ AS $
               WHERE COALESCE(c.id, c.course_id, c."courseId")
                     = COALESCE(q.course_id, q."courseId")
                 AND (
-                    COALESCE(c.student_ids, c."studentIds", '[]'::jsonb)
-                    ? auth.uid()::text
+                    COALESCE(c.student_ids, '[]'::jsonb) ? auth.uid()::text
+                    OR COALESCE(c."studentIds", '[]'::jsonb) ? auth.uid()::text
                 )
           )
       )
@@ -1453,11 +1447,7 @@ BEGIN
     END IF;
 
     v_course_id := COALESCE(v_quiz.course_id, v_quiz."courseId");
-    IF EXISTS (
-        SELECT 1
-        FROM public.enrollments e
-        WHERE COALESCE(e.course_id, e."courseId") = v_course_id
-    ) AND NOT EXISTS (
+    IF NOT EXISTS (
         SELECT 1
         FROM public.enrollments e
         WHERE COALESCE(e.course_id, e."courseId") = v_course_id
@@ -1466,11 +1456,28 @@ BEGIN
         SELECT 1
         FROM public.courses c
         WHERE COALESCE(c.id, c.course_id, c."courseId") = v_course_id
-          AND COALESCE(c.student_ids, c."studentIds", '[]'::jsonb)
-              ? auth.uid()::text
+          AND (
+              COALESCE(c.student_ids, '[]'::jsonb) ? auth.uid()::text
+              OR COALESCE(c."studentIds", '[]'::jsonb) ? auth.uid()::text
+          )
     ) THEN
         RAISE EXCEPTION 'You are not enrolled in this quiz course.'
             USING ERRCODE = '42501';
+    END IF;
+
+    -- Serialize attempts for this student/quiz even if a legacy duplicate
+    -- prevented creation of the unique index during migration.
+    PERFORM pg_advisory_xact_lock(
+        hashtext(v_quiz.id || ':' || auth.uid()::text)::bigint
+    );
+    IF EXISTS (
+        SELECT 1
+        FROM public.quiz_results r
+        WHERE COALESCE(r.quiz_id, r."quizId") = v_quiz.id
+          AND COALESCE(r.student_id, r."studentId") = auth.uid()::text
+    ) THEN
+        RAISE EXCEPTION 'You have already submitted this quiz.'
+            USING ERRCODE = '23505';
     END IF;
 
     IF v_total > 0 THEN
