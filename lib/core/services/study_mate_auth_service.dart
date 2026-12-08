@@ -71,8 +71,8 @@ class StudyMateAuthService {
         'department': department,
         if (semester != null) 'semester': semester.toString(),
         if (section != null) 'section': section,
-        if (subject != null && subject.trim().isNotEmpty)
-          'subject': subject.trim(),
+        if (subject case final value? when value.trim().isNotEmpty)
+          'subject': value.trim(),
       },
     );
 
