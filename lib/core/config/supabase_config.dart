@@ -12,7 +12,8 @@ class SupabaseConfig {
   }
 
   static String get supabasePublishableKey {
-    return dotenv.env['SUPABASE_ANON_KEY'] ??
+    return dotenv.env['SUPABASE_PUBLISHABLE_KEY'] ??
+        dotenv.env['SUPABASE_ANON_KEY'] ??
         dotenv.env['Supabase_key'] ??
         _defaultAnonKey;
   }
