@@ -7,9 +7,9 @@ import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_dropdown.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
 import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/core/services/study_mate_auth_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
-import 'package:study_mate/features/student/screens/student_dashboard_screen.dart';
-import 'package:study_mate/features/teacher/screens/teacher_dashboard_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -48,8 +48,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _register() async {
-    if (_loading) return;
-    if (!_formKey.currentState!.validate()) return;
+    if (_loading || !_formKey.currentState!.validate()) return;
 
     if (_dept == null) {
       UiHelper.showSnackBar(context, 'Please select your department.');
@@ -64,51 +63,82 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    final isStudent = _isStudent;
-    final name = _nameCtrl.text.trim();
-    final email = _emailCtrl.text.trim().toLowerCase();
-    final role =
-        isStudent ? AppConstants.roleStudent : AppConstants.roleTeacher;
+    final role = _isStudent
+        ? AppConstants.roleStudent
+        : AppConstants.roleTeacher;
 
     setState(() => _loading = true);
-
     try {
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-      AppDataStore.instance.registerUser(
-        name: name,
-        email: email,
+      final result = await StudyMateAuthService.instance.signUp(
+        name: _nameCtrl.text.trim(),
+        email: _emailCtrl.text.trim().toLowerCase(),
         password: _passCtrl.text,
         role: role,
         department: _dept!,
-        semester: isStudent ? _sem : null,
-        section: isStudent ? _section : null,
-        subject: !isStudent && _subjectCtrl.text.trim().isNotEmpty
+        semester: _isStudent ? _sem : null,
+        section: _isStudent ? _section : null,
+        subject: !_isStudent && _subjectCtrl.text.trim().isNotEmpty
             ? _subjectCtrl.text.trim()
             : null,
       );
 
       if (!mounted) return;
+      if (result.emailConfirmationRequired) {
+        UiHelper.showSnackBar(
+          context,
+          'Account created. Check your email and confirm it before logging in.',
+          isSuccess: true,
+        );
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          (_) => false,
+        );
+        return;
+      }
+
+      if (result.approvalPending) {
+        UiHelper.showSnackBar(
+          context,
+          'Teacher account created. It will be available after administrator approval.',
+          isSuccess: true,
+        );
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(builder: (_) => const LoginScreen()),
+          (_) => false,
+        );
+        return;
+      }
+
+      final user = result.user;
+      if (user == null) {
+        throw const AuthException('Account was created but no profile was returned.');
+      }
+
+      AppDataStore.instance.setAuthenticatedUser(user);
       UiHelper.showSnackBar(
         context,
         'Account created successfully!',
         isSuccess: true,
       );
-      await Future.delayed(const Duration(milliseconds: 300));
-      if (!mounted) return;
-
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (_) => isStudent
-              ? const StudentDashboardScreen()
-              : const TeacherDashboard(),
-        ),
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
         (_) => false,
       );
-    } on ArgumentError catch (e) {
-      if (mounted) UiHelper.showSnackBar(context, e.message.toString());
+    } on AuthException catch (e) {
+      if (mounted) {
+        UiHelper.showSnackBar(context, e.message, isSuccess: false);
+      }
     } catch (e) {
-      if (mounted) UiHelper.showSnackBar(context, 'Registration failed: $e');
+      if (mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Registration failed. Please try again.',
+          isSuccess: false,
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
