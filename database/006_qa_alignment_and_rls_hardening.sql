@@ -370,30 +370,30 @@ CREATE OR REPLACE FUNCTION public.handle_updated_at()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SET search_path = ''
-AS $
+AS $fn$
 BEGIN
     NEW.updated_at := pg_catalog.timezone('utc'::text, pg_catalog.now());
     RETURN NEW;
 END;
-$;
+$fn$;
 
 -- For tables having ONLY updated_at (semesters, subjects)
 CREATE OR REPLACE FUNCTION public.handle_updated_at()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SET search_path = ''
-AS $
+AS $fn$
 BEGIN
     NEW.updated_at := pg_catalog.timezone('utc'::text, pg_catalog.now());
     RETURN NEW;
 END;
-$;
+$fn$;
 -- For dual-column tables having both updated_at and "updatedAt"
 CREATE OR REPLACE FUNCTION public.handle_updated_at_dual()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SET search_path = ''
-AS $
+AS $fn$
 DECLARE
     now_ts TIMESTAMPTZ := pg_catalog.timezone('utc'::text, pg_catalog.now());
 BEGIN
@@ -475,7 +475,7 @@ RETURNS TEXT
 LANGUAGE sql
 IMMUTABLE
 SET search_path = ''
-AS $
+AS $fn$
     SELECT CASE
         WHEN is_upd AND (new_camel IS DISTINCT FROM old_camel) AND (new_snake IS NOT DISTINCT FROM old_snake)
             THEN NULLIF(new_camel, '')
@@ -496,7 +496,7 @@ RETURNS BOOLEAN
 LANGUAGE sql
 IMMUTABLE
 SET search_path = ''
-AS $
+AS $fn$
     SELECT CASE
         WHEN is_upd AND (new_camel IS DISTINCT FROM old_camel) AND (new_snake IS NOT DISTINCT FROM old_snake)
             THEN COALESCE(new_camel, default_val)
@@ -519,7 +519,7 @@ RETURNS INTEGER
 LANGUAGE sql
 IMMUTABLE
 SET search_path = ''
-AS $
+AS $fn$
     SELECT CASE
         WHEN is_upd AND (new_camel IS DISTINCT FROM old_camel) AND (new_snake IS NOT DISTINCT FROM old_snake)
             THEN COALESCE(new_camel, default_val)
@@ -542,7 +542,7 @@ RETURNS NUMERIC
 LANGUAGE sql
 IMMUTABLE
 SET search_path = ''
-AS $
+AS $fn$
     SELECT CASE
         WHEN is_upd AND (new_camel IS DISTINCT FROM old_camel) AND (new_snake IS NOT DISTINCT FROM old_snake)
             THEN COALESCE(new_camel, default_val)
@@ -564,7 +564,7 @@ RETURNS BIGINT
 LANGUAGE sql
 IMMUTABLE
 SET search_path = ''
-AS $
+AS $fn$
     SELECT CASE
         WHEN is_upd AND (new_camel IS DISTINCT FROM old_camel) AND (new_snake IS NOT DISTINCT FROM old_snake)
             THEN new_camel
@@ -584,7 +584,7 @@ RETURNS TIMESTAMPTZ
 LANGUAGE sql
 STABLE
 SET search_path = ''
-AS $
+AS $fn$
     SELECT CASE
         WHEN is_upd AND (new_camel IS DISTINCT FROM old_camel) AND (new_snake IS NOT DISTINCT FROM old_snake)
             THEN COALESCE(new_camel, NOW())
@@ -1112,12 +1112,12 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $fn$
     SELECT lower(role)
     FROM public.profiles
     WHERE id = auth.uid()
       AND COALESCE(is_active, "isActive", TRUE) = TRUE;
-$;
+$fn$;
 
 CREATE OR REPLACE FUNCTION private.is_admin()
 RETURNS BOOLEAN
@@ -1125,7 +1125,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $fn$
     SELECT EXISTS (
         SELECT 1
         FROM public.profiles
@@ -1133,7 +1133,7 @@ AS $
           AND lower(role) IN ('administrator', 'admin')
           AND COALESCE(is_active, "isActive", TRUE) = TRUE
     );
-$;
+$fn$;
 
 CREATE OR REPLACE FUNCTION private.is_active_authenticated()
 RETURNS BOOLEAN
@@ -1141,14 +1141,14 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $fn$
     SELECT EXISTS (
         SELECT 1
         FROM public.profiles
         WHERE id = auth.uid()
           AND COALESCE(is_active, "isActive", TRUE) = TRUE
     );
-$;
+$fn$;
 
 -- Prevent self-escalation of role or is_active by non-admin sessions
 CREATE OR REPLACE FUNCTION public.protect_profile_privileged_fields()
@@ -1394,7 +1394,7 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $fn$
     SELECT
         q.id,
         COALESCE(q.quiz_id, q."quizId", q.id),
@@ -1450,7 +1450,7 @@ AS $
           )
       )
     ORDER BY q.date NULLS LAST, q.created_at DESC;
-$;
+$fn$;
 
 -- Score calculation happens in Postgres; clients send selected option indexes only.
 CREATE OR REPLACE FUNCTION public.submit_quiz_attempt(
@@ -1465,7 +1465,7 @@ RETURNS TABLE (
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
-AS $
+AS $fn$
 DECLARE
     v_quiz public.quizzes%ROWTYPE;
     v_questions JSONB;
@@ -1613,7 +1613,7 @@ EXCEPTION
         RAISE EXCEPTION 'You have already submitted this quiz.'
             USING ERRCODE = '23505';
 END;
-$;
+$fn$;
 
 -- Internal helpers are executable by authenticated sessions for RLS checks,
 -- but they live in the non-exposed private schema (not PostgREST RPC endpoints).
@@ -1644,6 +1644,14 @@ GRANT EXECUTE ON FUNCTION public.get_student_marks() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.notify_assignment_teacher(TEXT, TEXT, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_student_quizzes() TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_quiz_attempt(TEXT, JSONB) TO authenticated;
+
+DO $do$
+BEGIN
+    IF to_regprocedure('public.rls_auto_enable()') IS NOT NULL THEN
+        EXECUTE 'REVOKE ALL ON FUNCTION public.rls_auto_enable() FROM PUBLIC, anon, authenticated';
+    END IF;
+END;
+$do$;
 
 -- 4. HARDENED ROW LEVEL SECURITY POLICIES
 -- -----------------------------------------------------------------------------
