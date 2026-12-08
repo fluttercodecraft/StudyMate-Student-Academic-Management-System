@@ -1434,6 +1434,13 @@ BEGIN
             USING ERRCODE = '22023';
     END IF;
 
+    IF COALESCE(v_quiz.date, '') ~ '^\\d{4}-\\d{2}-\\d{2}' THEN
+        IF v_quiz.date::timestamptz > v_now THEN
+            RAISE EXCEPTION 'This quiz is not open yet.'
+                USING ERRCODE = '42501';
+        END IF;
+    END IF;
+
     v_questions := v_quiz.questions;
     IF jsonb_typeof(v_questions) IS DISTINCT FROM 'array' THEN
         RAISE EXCEPTION 'Quiz questions are not configured correctly.'
