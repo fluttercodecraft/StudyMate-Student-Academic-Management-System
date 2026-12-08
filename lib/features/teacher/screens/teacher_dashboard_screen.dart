@@ -29,10 +29,10 @@ class TeacherDashboard extends StatelessWidget {
   }
 
   Future<void> _signOut(BuildContext context) async {
+    final navigator = Navigator.of(context);
     await StudyMateAuthService.instance.signOut();
     AppDataStore.instance.logout();
-    Navigator.pushAndRemoveUntil(
-      context,
+    navigator.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (_) => false,
     );
