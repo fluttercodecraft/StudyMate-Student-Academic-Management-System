@@ -8,7 +8,6 @@ import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
 import 'package:study_mate/core/services/supabase_service.dart';
 import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
-import 'package:study_mate/models/quiz.dart';
 
 class _Draft {
   final q = TextEditingController();
