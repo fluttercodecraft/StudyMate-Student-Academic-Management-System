@@ -53,6 +53,51 @@ class CourseService {
     await _client.from('courses').delete().eq('id', courseId);
   }
 
+  Future<CourseModel?> getCourseById(String courseId) async {
+    final row = await _client
+        .from('courses')
+        .select()
+        .eq('id', courseId)
+        .maybeSingle();
+    return row == null ? null : _fromRow(row);
+  }
+
+  Future<bool> isEnrolled({
+    required String courseId,
+    required String studentId,
+  }) async {
+    final row = await _client
+        .from('enrollments')
+        .select('id')
+        .eq('course_id', courseId)
+        .eq('student_id', studentId)
+        .maybeSingle();
+    return row != null;
+  }
+
+  Future<void> enrollStudent({
+    required String courseId,
+    required String studentId,
+  }) async {
+    await _client.from('enrollments').insert({
+      'courseId': courseId,
+      'course_id': courseId,
+      'studentId': studentId,
+      'student_id': studentId,
+    });
+  }
+
+  Future<void> unenrollStudent({
+    required String courseId,
+    required String studentId,
+  }) async {
+    await _client
+        .from('enrollments')
+        .delete()
+        .eq('course_id', courseId)
+        .eq('student_id', studentId);
+  }
+
   CourseModel _fromRow(Map<String, dynamic> row) {
     final rawStudents = row['student_ids'] ?? row['studentIds'];
     final students = rawStudents is List
