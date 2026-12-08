@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-
 import 'package:study_mate/core/config/supabase_config.dart';
 import 'package:study_mate/core/theme/app_theme.dart';
 import 'package:study_mate/features/splash/splash_screen.dart';
