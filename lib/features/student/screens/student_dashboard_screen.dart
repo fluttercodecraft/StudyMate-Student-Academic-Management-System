@@ -9,6 +9,7 @@ import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
 import 'package:study_mate/data/department_data.dart';
 import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/core/services/study_mate_auth_service.dart';
 import 'package:study_mate/features/academics/screens/academic_management_screen.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
 import 'package:study_mate/features/student/screens/assignments_screen.dart';
@@ -24,10 +25,11 @@ import 'package:study_mate/navigation/app_routes.dart';
 class StudentDashboardScreen extends StatelessWidget {
   const StudentDashboardScreen({super.key});
 
-  void _signOut(BuildContext context) {
+  Future<void> _signOut(BuildContext context) async {
+    final navigator = Navigator.of(context);
+    await StudyMateAuthService.instance.signOut();
     AppDataStore.instance.logout();
-    Navigator.pushAndRemoveUntil(
-      context,
+    navigator.pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (_) => false,
     );

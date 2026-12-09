@@ -1,22 +1,48 @@
 import 'package:flutter/material.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
 import 'package:study_mate/core/widgets/quiz_card.dart';
-import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/teacher/screens/add_quiz_screen.dart';
-import 'package:study_mate/models/quiz.dart';
 
-class TeacherQuizzesScreen extends StatelessWidget {
+class TeacherQuizzesScreen extends StatefulWidget {
   const TeacherQuizzesScreen({super.key});
 
-  Future<void> _confirmDelete(
-    BuildContext context,
-    String id,
-    String title,
-  ) async {
+  @override
+  State<TeacherQuizzesScreen> createState() => _TeacherQuizzesScreenState();
+}
+
+class _TeacherQuizzesScreenState extends State<TeacherQuizzesScreen> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _loadQuizzes();
+  }
+
+  Future<List<Map<String, dynamic>>> _loadQuizzes() async {
+    final teacherId = SupabaseService.currentUserId;
+    if (teacherId == null) return [];
+
+    final rows = await SupabaseService.client
+        .from('quizzes')
+        .select()
+        .or('teacher_id.eq.$teacherId,teacherId.eq.$teacherId')
+        .order('date', ascending: false);
+
+    return rows.map((row) => Map<String, dynamic>.from(row)).toList();
+  }
+
+  Future<void> _reload() async {
+    setState(() => _future = _loadQuizzes());
+    await _future;
+  }
+
+  Future<void> _confirmDelete(String id, String title) async {
     final ok = await UiHelper.confirmDialog(
       context,
       title: 'Delete quiz?',
@@ -24,22 +50,40 @@ class TeacherQuizzesScreen extends StatelessWidget {
       confirmLabel: 'Delete',
       isDestructive: true,
     );
-    if (ok) {
-      AppDataStore.instance.deleteQuiz(id);
+    if (!ok || !mounted) return;
+
+    try {
+      await SupabaseService.client.from('quizzes').delete().eq('id', id);
+      if (!mounted) return;
+      UiHelper.showSnackBar(
+        context,
+        'Quiz deleted successfully.',
+        isSuccess: true,
+      );
+      await _reload();
+    } catch (error) {
+      if (mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Could not delete quiz: $error',
+          isSuccess: false,
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final store = AppDataStore.instance;
-
     return Scaffold(
       backgroundColor: AppColors.teacherBackground,
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const AddQuizScreen()),
-        ),
+        onPressed: () async {
+          final created = await Navigator.push<bool>(
+            context,
+            MaterialPageRoute(builder: (_) => const AddQuizScreen()),
+          );
+          if (created == true && mounted) await _reload();
+        },
         backgroundColor: AppColors.warning,
         foregroundColor: AppColors.surface,
         icon: const Icon(Icons.add_rounded),
@@ -52,19 +96,24 @@ class TeacherQuizzesScreen extends StatelessWidget {
             gradientColors: AppGradientHeader.teacherGradient,
           ),
           Expanded(
-            child: AnimatedBuilder(
-              animation: store,
-              builder: (context, _) {
-                final user = store.currentUser;
-                if (user == null) {
-                  return const Center(child: Text('Please log in again.'));
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return EmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Could not load quizzes',
+                    message: snapshot.error.toString(),
+                    actionLabel: 'Retry',
+                    onAction: _reload,
+                    accentColor: AppColors.secondary,
+                  );
                 }
 
-                final items = store.quizzes
-                    .where((q) => q.teacherId == user.id)
-                    .toList()
-                  ..sort((a, b) => b.date.compareTo(a.date));
-
+                final items = snapshot.data ?? const [];
                 if (items.isEmpty) {
                   return const EmptyState(
                     icon: Icons.quiz_rounded,
@@ -74,35 +123,55 @@ class TeacherQuizzesScreen extends StatelessWidget {
                   );
                 }
 
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
-                  itemCount: items.length,
-                  itemBuilder: (context, i) {
-                    final QuizModel q = items[i];
-                    final submitted = store.submissionCountForQuiz(q.id);
-                    final title = q.title.isEmpty ? 'Quiz' : q.title;
+                return RefreshIndicator(
+                  onRefresh: _reload,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 90),
+                    itemCount: items.length,
+                    itemBuilder: (context, index) {
+                      final row = items[index];
+                      final id = (row['id'] ?? row['quizId'] ?? '').toString();
+                      final title = (row['title'] ?? 'Quiz').toString();
+                      final dateText = (row['date'] ?? '').toString();
+                      final date = DateTime.tryParse(dateText) ?? DateTime.now();
+                      final count = int.tryParse(
+                            (row['question_count'] ?? row['questionCount'] ?? 0)
+                                .toString(),
+                          ) ??
+                          ((row['questions'] as List<dynamic>?)?.length ?? 0);
+                      final minutes = int.tryParse(
+                            (row['duration_minutes'] ??
+                                    row['durationMinutes'] ??
+                                    10)
+                                .toString(),
+                          ) ??
+                          10;
 
-                    return QuizCard(
-                      title: title,
-                      courseName: q.courseName,
-                      metaText: [
-                        DateFormatter.dateWithTime(context, q.date),
-                        '${q.questionCount} questions',
-                        '${q.durationMinutes} min',
-                      ].join('  •  '),
-                      footerText: '$submitted submitted',
-                      iconColor: AppColors.warning,
-                      iconBgColor: AppColors.warning.withValues(alpha: .12),
-                      borderColor: AppColors.warning.withValues(alpha: .25),
-                      trailing: IconButton(
-                        onPressed: () => _confirmDelete(context, q.id, title),
-                        icon: const Icon(
-                          Icons.delete_outline_rounded,
-                          color: AppColors.error,
+                      return QuizCard(
+                        title: title,
+                        courseName: (row['course_name'] ??
+                                row['courseName'] ??
+                                'Course')
+                            .toString(),
+                        metaText: [
+                          DateFormatter.dateWithTime(context, date),
+                          '$count questions',
+                          '$minutes min',
+                        ].join('  •  '),
+                        footerText: 'Created',
+                        iconColor: AppColors.warning,
+                        iconBgColor: AppColors.warning.withValues(alpha: .12),
+                        borderColor: AppColors.warning.withValues(alpha: .25),
+                        trailing: IconButton(
+                          onPressed: () => _confirmDelete(id, title),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            color: AppColors.error,
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 );
               },
             ),

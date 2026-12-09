@@ -1,65 +1,129 @@
 import 'package:flutter/material.dart';
+import 'package:study_mate/Services/course_service.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/file_helper.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
-import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/models/course.dart';
 import 'package:study_mate/features/student/screens/assignments_screen.dart';
 import 'package:study_mate/features/student/screens/notes_screen.dart';
 import 'package:study_mate/features/student/screens/quizzes_screen.dart';
 
-class CourseDetailsScreen extends StatelessWidget {
+class _CourseDetailsData {
+  final CourseModel course;
+  final bool isEnrolled;
+
+  const _CourseDetailsData(this.course, this.isEnrolled);
+}
+
+class CourseDetailsScreen extends StatefulWidget {
   final String courseId;
 
   const CourseDetailsScreen({super.key, required this.courseId});
 
-  void _toggleEnrollment(BuildContext context, String courseName, bool wasEnrolled) {
-    final store = AppDataStore.instance;
-    final user = store.currentUser;
-    if (user == null) {
+  @override
+  State<CourseDetailsScreen> createState() => _CourseDetailsScreenState();
+}
+
+class _CourseDetailsScreenState extends State<CourseDetailsScreen> {
+  final CourseService _courseService = CourseService();
+  late Future<_CourseDetailsData> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _loadDetails();
+  }
+
+  Future<_CourseDetailsData> _loadDetails() async {
+    final course = await _courseService.getCourseById(widget.courseId);
+    if (course == null) {
+      throw StateError('This course no longer exists.');
+    }
+    final userId = SupabaseService.currentUserId;
+    final enrolled = userId != null &&
+        await _courseService.isEnrolled(
+          courseId: widget.courseId,
+          studentId: userId,
+        );
+    return _CourseDetailsData(course, enrolled);
+  }
+
+  Future<void> _toggleEnrollment(
+    String courseName,
+    bool wasEnrolled,
+  ) async {
+    final userId = SupabaseService.currentUserId;
+    if (userId == null) {
       UiHelper.showSnackBar(context, 'Please log in again.');
       return;
     }
 
-    store.toggleEnrollment(courseId, user.id);
-    if (wasEnrolled) {
-      UiHelper.showSnackBar(context, 'Unenrolled from $courseName.');
-    } else {
+    try {
+      if (wasEnrolled) {
+        await _courseService.unenrollStudent(
+          courseId: widget.courseId,
+          studentId: userId,
+        );
+      } else {
+        await _courseService.enrollStudent(
+          courseId: widget.courseId,
+          studentId: userId,
+        );
+      }
+      if (!mounted) return;
+      setState(() => _future = _loadDetails());
       UiHelper.showSnackBar(
         context,
-        'Enrolled in $courseName successfully!',
-        isSuccess: true,
+        wasEnrolled
+            ? 'Unenrolled from $courseName.'
+            : 'Enrolled in $courseName successfully!',
+        isSuccess: !wasEnrolled,
       );
+    } catch (error) {
+      if (mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Could not update enrollment: $error',
+          isSuccess: false,
+        );
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final store = AppDataStore.instance;
-
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: AnimatedBuilder(
-        animation: store,
-        builder: (context, _) {
-          final course = store.getCourseById(courseId);
-          if (course == null) {
-            return _errorBody(context, 'This course no longer exists.');
+      body: FutureBuilder<_CourseDetailsData>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError || snapshot.data == null) {
+            return _errorBody(
+              context,
+              snapshot.error?.toString() ?? 'This course is unavailable.',
+            );
           }
 
-          final user = store.currentUser;
-          final isEnrolled = user != null && course.isEnrolled(user.id);
+          final course = snapshot.data!.course;
+          final isEnrolled = snapshot.data!.isEnrolled;
           final name = course.courseName.isEmpty
               ? 'Unnamed Course'
               : course.courseName;
-          final code =
-              course.courseCode.isEmpty ? 'No Code' : course.courseCode;
+          final code = course.courseCode.isEmpty
+              ? 'No Code'
+              : course.courseCode;
           final description = course.description.isEmpty
               ? 'No description available.'
               : course.description;
-          final teacher =
-              course.teacherName.isEmpty ? 'Teacher' : course.teacherName;
+          final teacher = course.teacherName.isEmpty
+              ? 'Teacher'
+              : course.teacherName;
 
           return SingleChildScrollView(
             child: Column(
@@ -119,7 +183,7 @@ class CourseDetailsScreen extends StatelessWidget {
                             ),
                             ElevatedButton(
                               onPressed: () =>
-                                  _toggleEnrollment(context, name, isEnrolled),
+                                  _toggleEnrollment(name, isEnrolled),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: isEnrolled
                                     ? AppColors.error

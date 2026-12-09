@@ -15,7 +15,7 @@ import 'package:study_mate/core/widgets/custom_dropdown.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
 import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
-import 'package:study_mate/services/notification_service.dart';
+import 'package:study_mate/Services/notification_service.dart';
 
 class TeacherMarksScreen extends StatefulWidget {
   const TeacherMarksScreen({super.key});

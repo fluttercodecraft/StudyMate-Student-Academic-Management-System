@@ -7,7 +7,8 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
-import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
+import 'package:study_mate/Services/notification_service.dart';
 import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
 
 class AddAssignmentScreen extends StatefulWidget {
@@ -104,37 +105,72 @@ class _AddAssignmentScreenState extends State<AddAssignmentScreen> {
       return;
     }
 
-    final user = AppDataStore.instance.currentUser;
-    if (user == null) {
+    final teacherId = SupabaseService.currentUserId;
+    if (teacherId == null) {
       UiHelper.showSnackBar(context, 'Please log in again.');
       return;
     }
 
     setState(() => _saving = true);
-    await Future<void>.delayed(const Duration(milliseconds: 120));
+    try {
+      final course = _courses.firstWhere((item) => item['id'] == _courseId);
+      final teacherName = SupabaseService.client.auth.currentUser
+              ?.userMetadata?['name']
+              ?.toString() ??
+          'Teacher';
 
-    final course = _courses.firstWhere((item) => item['id'] == _courseId);
-    final notificationCount = AppDataStore.instance.addAssignment(
-      title: title,
-      description: description,
-      courseId: _courseId!,
-      courseName: course['name'] ?? 'Course',
-      dueDate: _due!,
-      teacherId: user.id,
-      department: _department!,
-      semester: _semester!,
-      section: _section!,
-    );
+      final assignment = await SupabaseService.client
+          .from('assignments')
+          .insert({
+            'title': title,
+            'description': description,
+            'courseId': _courseId,
+            'course_id': _courseId,
+            'courseName': course['name'] ?? 'Course',
+            'course_name': course['name'] ?? 'Course',
+            'dueDate': _due!.toIso8601String(),
+            'due_date': _due!.toIso8601String(),
+            'teacherId': teacherId,
+            'teacher_id': teacherId,
+            'department': _department,
+            'semester': _semester.toString(),
+            'section': _section,
+          })
+          .select('id')
+          .single();
 
-    if (!mounted) return;
-    setState(() => _saving = false);
+      final assignmentId = assignment['id'].toString();
+      final notificationCount = await NotificationService.broadcastToAudience(
+        department: _department!,
+        semester: _semester.toString(),
+        section: _section,
+        title: 'New assignment: $title',
+        message:
+            '$teacherName assigned $title in ${course['name'] ?? 'your course'}. Due: ${DateFormatter.fullDate(_due!)}.',
+        type: 'assignment',
+        relatedId: assignmentId,
+      );
 
-    final message = notificationCount > 0
-        ? 'Assignment created. $notificationCount student(s) notified in the app.'
-        : 'Assignment created, but no matching students were found.';
-
-    UiHelper.showSnackBar(context, message, isSuccess: true);
-    Navigator.pop(context);
+      if (!mounted) return;
+      UiHelper.showSnackBar(
+        context,
+        notificationCount > 0
+            ? 'Assignment created. $notificationCount student(s) notified.'
+            : 'Assignment created, but no matching students were found.',
+        isSuccess: true,
+      );
+      Navigator.pop(context, true);
+    } catch (error) {
+      if (mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Could not create assignment: $error',
+          isSuccess: false,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override

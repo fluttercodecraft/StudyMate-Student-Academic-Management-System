@@ -10,6 +10,7 @@ import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_dropdown.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
 import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/core/services/study_mate_auth_service.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
 import 'package:study_mate/models/user_model.dart';
 
@@ -241,6 +242,7 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
     );
     if (!ok) return;
 
+    await StudyMateAuthService.instance.signOut();
     AppDataStore.instance.logout();
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(

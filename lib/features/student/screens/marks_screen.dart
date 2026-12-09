@@ -4,10 +4,28 @@ import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
-import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
 
-class MarksScreen extends StatelessWidget {
+class MarksScreen extends StatefulWidget {
   const MarksScreen({super.key});
+
+  @override
+  State<MarksScreen> createState() => _MarksScreenState();
+}
+
+class _MarksScreenState extends State<MarksScreen> {
+  late Future<List<Map<String, dynamic>>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _loadResults();
+  }
+
+  Future<void> _retry() async {
+    setState(() => _future = _loadResults());
+    await _future;
+  }
 
   String _grade(double p) {
     if (p >= 80) return 'A';
@@ -25,10 +43,23 @@ class MarksScreen extends StatelessWidget {
     return AppColors.error;
   }
 
+  Future<List<Map<String, dynamic>>> _loadResults() async {
+    final raw = await SupabaseService.client.rpc('get_student_marks');
+    return (raw as List<dynamic>).map((item) {
+      final row = Map<String, dynamic>.from(item as Map);
+      return {
+        'course': (row['course_name'] ?? 'Course').toString(),
+        'type': (row['assessment_type'] ?? 'Assessment').toString(),
+        'title': (row['title'] ?? '').toString(),
+        'obtained': num.tryParse(row['obtained']?.toString() ?? '') ?? 0,
+        'total': num.tryParse(row['total_marks']?.toString() ?? '') ?? 0,
+        'updatedAt': row['updated_at'],
+      };
+    }).where((row) => (row['total'] as num) > 0).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final store = AppDataStore.instance;
-
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -38,29 +69,22 @@ class MarksScreen extends StatelessWidget {
             icon: Icons.bar_chart_rounded,
           ),
           Expanded(
-            child: AnimatedBuilder(
-              animation: store,
-              builder: (context, _) {
-                final user = store.currentUser;
-                if (user == null) {
-                  return const Center(child: Text('Please log in again.'));
+            child: FutureBuilder<List<Map<String, dynamic>>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
                 }
-
-                final results = <Map<String, dynamic>>[];
-                for (final sheet in store.markSheets) {
-                  final mine = sheet.records[user.id];
-                  if (mine != null && sheet.totalMarks > 0) {
-                    results.add({
-                      'course': sheet.courseName,
-                      'type': sheet.type,
-                      'title': sheet.title,
-                      'obtained': mine.obtained,
-                      'total': sheet.totalMarks,
-                      'updatedAt': sheet.updatedAt,
-                    });
-                  }
+                if (snapshot.hasError) {
+                  return EmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Could not load marks',
+                    message: snapshot.error.toString(),
+                    actionLabel: 'Retry',
+                    onAction: _retry,
+                  );
                 }
-
+                final results = snapshot.data ?? const [];
                 if (results.isEmpty) {
                   return const EmptyState(
                     icon: Icons.bar_chart_rounded,
@@ -69,14 +93,12 @@ class MarksScreen extends StatelessWidget {
                         'Your results will appear here once your teachers enter them.',
                   );
                 }
-
                 results.sort((a, b) {
                   final x = DateFormatter.parse(a['updatedAt']);
                   final y = DateFormatter.parse(b['updatedAt']);
                   if (x == null || y == null) return 0;
                   return y.compareTo(x);
                 });
-
                 return _content(results);
               },
             ),

@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:study_mate/Services/course_service.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/widgets/course_card.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
-import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/student/screens/course_details_screen.dart';
+import 'package:study_mate/models/course.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -14,12 +15,23 @@ class CoursesScreen extends StatefulWidget {
 }
 
 class _CoursesScreenState extends State<CoursesScreen> {
+  final CourseService _courseService = CourseService();
   String _query = '';
+  late Future<List<CourseModel>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _courseService.getCourses();
+  }
+
+  Future<void> _reload() async {
+    setState(() => _future = _courseService.getCourses());
+    await _future;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final store = AppDataStore.instance;
-
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
@@ -28,7 +40,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
             title: 'Courses',
             icon: Icons.menu_book_rounded,
             bottom: TextField(
-              onChanged: (v) => setState(() => _query = v),
+              onChanged: (value) => setState(() => _query = value),
               style: const TextStyle(fontSize: 14),
               decoration: InputDecoration(
                 hintText: 'Search courses, codes, teachers...',
@@ -51,11 +63,23 @@ class _CoursesScreenState extends State<CoursesScreen> {
             ),
           ),
           Expanded(
-            child: AnimatedBuilder(
-              animation: store,
-              builder: (context, _) {
-                final courses = store.courses;
+            child: FutureBuilder<List<CourseModel>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return EmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Could not load courses',
+                    message: snapshot.error.toString(),
+                    actionLabel: 'Retry',
+                    onAction: _reload,
+                  );
+                }
 
+                final courses = snapshot.data ?? const <CourseModel>[];
                 if (courses.isEmpty) {
                   return const EmptyState(
                     icon: Icons.menu_book_rounded,
@@ -64,18 +88,18 @@ class _CoursesScreenState extends State<CoursesScreen> {
                   );
                 }
 
-                final q = _query.trim().toLowerCase();
-                final filtered = q.isEmpty
+                final query = _query.trim().toLowerCase();
+                final filtered = query.isEmpty
                     ? courses
-                    : courses.where((c) {
-                        return c.courseName.toLowerCase().contains(q) ||
-                            c.courseCode.toLowerCase().contains(q) ||
-                            c.teacherName.toLowerCase().contains(q);
+                    : courses.where((course) {
+                        return course.courseName.toLowerCase().contains(query) ||
+                            course.courseCode.toLowerCase().contains(query) ||
+                            course.teacherName.toLowerCase().contains(query);
                       }).toList();
 
                 return RefreshIndicator(
                   color: AppColors.primary,
-                  onRefresh: () async {},
+                  onRefresh: _reload,
                   child: filtered.isEmpty
                       ? ListView(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -84,8 +108,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             EmptyState(
                               icon: Icons.search_off_rounded,
                               title: 'No matches',
-                              message:
-                                  'Try a different name, code, or teacher.',
+                              message: 'Try a different name, code, or teacher.',
                             ),
                           ],
                         )
@@ -109,7 +132,6 @@ class _CoursesScreenState extends State<CoursesScreen> {
                             }
 
                             final course = filtered[index - 1];
-
                             return CourseCard(
                               title: course.courseName.isEmpty
                                   ? 'Unnamed Course'
@@ -124,8 +146,8 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                   ? 'Teacher'
                                   : course.teacherName,
                               index: index - 1,
-                              onTap: () {
-                                Navigator.push(
+                              onTap: () async {
+                                await Navigator.push(
                                   context,
                                   MaterialPageRoute(
                                     builder: (_) => CourseDetailsScreen(
@@ -133,6 +155,7 @@ class _CoursesScreenState extends State<CoursesScreen> {
                                     ),
                                   ),
                                 );
+                                if (mounted) await _reload();
                               },
                             );
                           },

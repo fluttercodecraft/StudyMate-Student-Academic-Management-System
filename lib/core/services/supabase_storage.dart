@@ -58,7 +58,9 @@ class SupabaseStorageRef {
     final bucket = _getBucket();
     final filePath = _getStoragePath();
     try {
-      return _client.storage.from(bucket).getPublicUrl(filePath);
+      // All StudyMate buckets are private. Use a short-lived authenticated
+      // URL so downloads continue to respect Storage RLS policies.
+      return await _client.storage.from(bucket).createSignedUrl(filePath, 3600);
     } catch (e) {
       debugPrint('Error getting Supabase download URL: $e');
       rethrow;

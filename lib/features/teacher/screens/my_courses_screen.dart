@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:study_mate/Services/course_service.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
 import 'package:study_mate/core/widgets/course_card.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
 import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/models/course.dart';
 import 'package:study_mate/navigation/app_routes.dart';
-import 'package:study_mate/services/course_service.dart';
 
 class MyCoursesScreen extends StatefulWidget {
   const MyCoursesScreen({super.key});
@@ -17,6 +18,23 @@ class MyCoursesScreen extends StatefulWidget {
 
 class _MyCoursesScreenState extends State<MyCoursesScreen> {
   final CourseService _courseService = CourseService();
+  late Future<List<CourseModel>> _coursesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _coursesFuture = _loadCourses();
+  }
+
+  Future<List<CourseModel>> _loadCourses() {
+    final uid = AppDataStore.instance.currentUser?.id;
+    return _courseService.getCourses(teacherId: uid);
+  }
+
+  Future<void> _reload() async {
+    setState(() => _coursesFuture = _loadCourses());
+    await _coursesFuture;
+  }
 
   Future<void> _confirmDelete(String courseId, String courseName) async {
     final ok = await UiHelper.confirmDialog(
@@ -26,21 +44,30 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
       confirmLabel: 'Delete',
       isDestructive: true,
     );
-    if (!ok) return;
+    if (!ok || !mounted) return;
 
-    _courseService.deleteCourse(courseId);
-    if (!mounted) return;
-    UiHelper.showSnackBar(
-      context,
-      'Course deleted successfully.',
-      isSuccess: true,
-    );
+    try {
+      await _courseService.deleteCourse(courseId);
+      if (!mounted) return;
+      UiHelper.showSnackBar(
+        context,
+        'Course deleted successfully.',
+        isSuccess: true,
+      );
+      await _reload();
+    } catch (error) {
+      if (mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Could not delete course: $error',
+          isSuccess: false,
+        );
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final store = AppDataStore.instance;
-
     return Scaffold(
       backgroundColor: AppColors.backgroundLight,
       body: Column(
@@ -51,14 +78,23 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
             icon: Icons.menu_book_rounded,
           ),
           Expanded(
-            child: AnimatedBuilder(
-              animation: store,
-              builder: (context, _) {
-                final uid = store.currentUser?.id;
-                final courses = uid == null
-                    ? _courseService.getCourses()
-                    : store.coursesForTeacher(uid);
+            child: FutureBuilder<List<CourseModel>>(
+              future: _coursesFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const LoadingState();
+                }
+                if (snapshot.hasError) {
+                  return EmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: 'Could not load courses',
+                    message: snapshot.error.toString(),
+                    actionLabel: 'Retry',
+                    onAction: _reload,
+                  );
+                }
 
+                final courses = snapshot.data ?? const <CourseModel>[];
                 if (courses.isEmpty) {
                   return EmptyState(
                     icon: Icons.menu_book_rounded,
@@ -73,7 +109,7 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
 
                 return RefreshIndicator(
                   color: AppColors.primary,
-                  onRefresh: () async {},
+                  onRefresh: _reload,
                   child: ListView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                     itemCount: courses.length + 1,
@@ -147,7 +183,10 @@ class _MyCoursesScreenState extends State<MyCoursesScreen> {
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.primary,
         foregroundColor: AppColors.surface,
-        onPressed: () => Navigator.pushNamed(context, AppRoutes.createCourse),
+        onPressed: () async {
+          await Navigator.pushNamed(context, AppRoutes.createCourse);
+          if (mounted) await _reload();
+        },
         child: const Icon(Icons.add_rounded),
       ),
     );

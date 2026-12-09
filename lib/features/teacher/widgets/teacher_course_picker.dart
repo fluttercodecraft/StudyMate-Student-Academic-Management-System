@@ -2,26 +2,30 @@ import 'package:flutter/material.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/widgets/custom_dropdown.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
-import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/core/services/supabase_service.dart';
 
 /// Shared loader for teacher-owned courses used across Teacher screens.
 Future<List<Map<String, String>>> loadTeacherCourses() async {
-  final store = AppDataStore.instance;
-  final uid = store.currentUser?.id;
-  final courses = uid == null ? store.courses : store.coursesForTeacher(uid);
+  final userId = SupabaseService.currentUserId;
+  if (userId == null) return [];
 
-  return courses
-      .map(
-        (course) => {
-          'id': course.id,
-          'name': course.courseName.isEmpty
-              ? 'Unnamed Course'
-              : course.courseName,
-          'code': course.courseCode,
-          'teacher': course.teacherName,
-        },
-      )
-      .toList();
+  final rows = await SupabaseService.client
+      .from('courses')
+      .select()
+      .or('teacher_id.eq.$userId,teacherId.eq.$userId')
+      .order('created_at', ascending: false);
+
+  return rows.map((raw) {
+    final row = Map<String, dynamic>.from(raw);
+    return {
+      'id': (row['id'] ?? row['course_id'] ?? row['courseId'] ?? '').toString(),
+      'name': (row['course_name'] ?? row['courseName'] ?? 'Unnamed Course')
+          .toString(),
+      'code': (row['course_code'] ?? row['courseCode'] ?? '').toString(),
+      'teacher': (row['teacher_name'] ?? row['teacherName'] ?? 'Teacher')
+          .toString(),
+    };
+  }).where((course) => course['id']!.isNotEmpty).toList();
 }
 
 /// Reusable course selector dropdown with loading and empty states.

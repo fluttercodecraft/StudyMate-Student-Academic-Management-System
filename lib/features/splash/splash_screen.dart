@@ -3,6 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:study_mate/core/constants/app_constants.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
+import 'package:study_mate/core/services/study_mate_auth_service.dart';
+import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/features/admin/screens/admin_dashboard_screen.dart';
+import 'package:study_mate/features/student/screens/student_dashboard_screen.dart';
+import 'package:study_mate/features/teacher/screens/teacher_dashboard_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -40,19 +45,37 @@ class _SplashScreenState extends State<SplashScreen>
 
     _animController.forward();
 
-    Timer(const Duration(seconds: 3), () {
+    Timer(const Duration(seconds: 3), _continueToApp);
+  }
+
+  Future<void> _continueToApp() async {
       if (!mounted) return;
-      Navigator.pushReplacement(
-        context,
-        PageRouteBuilder(
-          pageBuilder: (_, _, _) => const LoginScreen(),
-          transitionsBuilder: (_, animation, _, child) {
-            return FadeTransition(opacity: animation, child: child);
-          },
-          transitionDuration: const Duration(milliseconds: 600),
-        ),
-      );
-    });
+    Widget destination = const LoginScreen();
+    try {
+      final user = await StudyMateAuthService.instance.restoreSession();
+      if (user != null) {
+        AppDataStore.instance.setAuthenticatedUser(user);
+        destination = switch (user.role.toLowerCase()) {
+          'admin' || 'administrator' => const AdminDashboardScreen(),
+          'teacher' => const TeacherDashboard(),
+          _ => const StudentDashboardScreen(),
+        };
+      }
+    } catch (error) {
+      debugPrint('Could not restore StudyMate session: $error');
+    }
+
+    if (!mounted) return;
+    Navigator.pushReplacement(
+      context,
+      PageRouteBuilder(
+        pageBuilder: (_, _, _) => destination,
+        transitionsBuilder: (_, animation, _, child) {
+          return FadeTransition(opacity: animation, child: child);
+        },
+        transitionDuration: const Duration(milliseconds: 600),
+      ),
+    );
   }
 
   @override

@@ -1,4 +1,3 @@
-import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:study_mate/core/constants/app_constants.dart';
 import 'package:study_mate/models/app_notification.dart';
@@ -22,6 +21,19 @@ class AppDataStore extends ChangeNotifier {
 
   UserModel? _currentUser;
   UserModel? get currentUser => _currentUser;
+
+  /// Stores the authenticated Supabase user for legacy UI widgets that still
+  /// read the current user from AppDataStore. This does not persist app data.
+  void setAuthenticatedUser(UserModel user) {
+    final index = _users.indexWhere((item) => item.id == user.id);
+    if (index == -1) {
+      _users.add(user);
+    } else {
+      _users[index] = user;
+    }
+    _currentUser = user;
+    notifyListeners();
+  }
 
   final List<UserModel> _users = [];
   final List<CourseModel> _courses = [];
