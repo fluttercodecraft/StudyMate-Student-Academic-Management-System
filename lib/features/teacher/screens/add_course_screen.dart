@@ -172,6 +172,7 @@ class _AddCourseScreenState extends State<AddCourseScreen> {
                 hint: 'Enter a short course description...',
                 prefixIcon: Icons.description_rounded,
                 maxLines: 5,
+                keyboardType: TextInputType.multiline,
                 textInputAction: TextInputAction.newline,
                 validator: (value) => (value == null || value.trim().isEmpty)
                     ? 'Please enter course description'
