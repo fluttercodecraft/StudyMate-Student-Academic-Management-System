@@ -29,7 +29,16 @@ class TeacherDashboard extends StatelessWidget {
   }
 
   Future<void> _signOut(BuildContext context) async {
-    await AuthService().signOut();
+    try {
+      await AuthService().signOut();
+    } catch (_) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Logout failed. Please try again.')),
+      );
+      return;
+    }
+
     AppDataStore.instance.logout();
     if (!context.mounted) return;
     Navigator.pushAndRemoveUntil(
