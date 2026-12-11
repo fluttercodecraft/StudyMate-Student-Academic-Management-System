@@ -6,7 +6,7 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
-import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/Services/quiz_service.dart';
 import 'package:study_mate/features/teacher/widgets/teacher_course_picker.dart';
 import 'package:study_mate/models/quiz.dart';
 
@@ -124,37 +124,40 @@ class _AddQuizScreenState extends State<AddQuizScreen> {
       }
     }
 
-    final user = AppDataStore.instance.currentUser;
-    if (user == null) {
-      return UiHelper.showSnackBar(context, 'Please log in again.');
-    }
-
     setState(() => _saving = true);
-    await Future<void>.delayed(const Duration(milliseconds: 120));
-
     final course = _courses.firstWhere((c) => c['id'] == _courseId);
-    AppDataStore.instance.addQuiz(
-      title: title,
-      courseId: _courseId!,
-      courseName: course['name'] ?? 'Course',
-      date: _date!,
-      durationMinutes: minutes,
-      teacherId: user.id,
-      questions: _drafts
-          .map(
-            (d) => QuizQuestionModel(
-              question: d.q.text.trim(),
-              options: d.opts.map((c) => c.text.trim()).toList(),
-              correctIndex: d.correct,
-            ),
-          )
-          .toList(),
-    );
+    try {
+      await QuizService().createQuiz(
+        title: title,
+        courseId: _courseId!,
+        courseName: course['name'] ?? 'Course',
+        date: _date!,
+        durationMinutes: minutes,
+        questions: _drafts
+            .map(
+              (d) => QuizQuestionModel(
+                question: d.q.text.trim(),
+                options: d.opts.map((c) => c.text.trim()).toList(),
+                correctIndex: d.correct,
+              ),
+            )
+            .toList(),
+      );
 
-    if (!mounted) return;
-    setState(() => _saving = false);
-    UiHelper.showSnackBar(context, 'Quiz created.', isSuccess: true);
-    Navigator.pop(context);
+      if (!mounted) return;
+      UiHelper.showSnackBar(context, 'Quiz created securely.', isSuccess: true);
+      Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Could not create quiz. Check your course access and try again.',
+          isSuccess: false,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
