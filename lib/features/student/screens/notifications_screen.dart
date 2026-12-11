@@ -11,7 +11,7 @@ import 'package:study_mate/features/student/screens/marks_screen.dart';
 import 'package:study_mate/features/student/screens/notes_screen.dart';
 import 'package:study_mate/features/student/screens/quizzes_screen.dart';
 import 'package:study_mate/features/student/screens/timetable_screen.dart';
-import 'package:study_mate/services/notification_service.dart';
+import 'package:study_mate/Services/notification_service.dart';
 
 class NotificationsScreen extends StatelessWidget {
   final Map<String, dynamic> profile;
