@@ -6,7 +6,6 @@ class UserModel {
   final String id;
   final String name;
   final String email;
-  final String password;
   final String role;
   final String? department;
   final int? semester;
@@ -18,7 +17,6 @@ class UserModel {
     required this.id,
     required this.name,
     required this.email,
-    this.password = '',
     required this.role,
     this.department,
     this.semester,
@@ -46,7 +44,6 @@ class UserModel {
     String? id,
     String? name,
     String? email,
-    String? password,
     String? role,
     String? department,
     int? semester,
@@ -59,7 +56,6 @@ class UserModel {
       id: id ?? this.id,
       name: name ?? this.name,
       email: email ?? this.email,
-      password: password ?? this.password,
       role: role ?? this.role,
       department: department ?? this.department,
       semester: semester ?? this.semester,
