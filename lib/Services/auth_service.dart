@@ -70,7 +70,7 @@ class AuthService {
         'role': safeRole,
         'pendingApproval': safeRole == 'teacher',
       };
-    } on AuthException catch (e) {
+    } on AuthException {
       return {
         'success': false,
         'error': 'Unable to complete the request. Please check your details and try again.',
