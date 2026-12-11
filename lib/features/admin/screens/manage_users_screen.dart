@@ -40,6 +40,12 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
   }
 
   Future<void> _confirmDelete(UserModel user) async {
+    UiHelper.showSnackBar(
+      context,
+      'User deletion is disabled until a server-side administrator workflow is connected.',
+      isSuccess: false,
+    );
+    return;
     final ok = await UiHelper.confirmDialog(
       context,
       title: 'Delete User?',
