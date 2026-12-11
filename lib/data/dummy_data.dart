@@ -379,53 +379,6 @@ class AppDataStore extends ChangeNotifier {
     return _currentUser!;
   }
 
-  UserModel? loginWithCredentials(String email, String password) {
-    final normalizedEmail = email.trim().toLowerCase();
-    for (final user in _users) {
-      if (user.email.toLowerCase() == normalizedEmail &&
-          user.password == password) {
-        _currentUser = user;
-        notifyListeners();
-        return user;
-      }
-    }
-    return null;
-  }
-
-  UserModel registerUser({
-    required String name,
-    required String email,
-    required String password,
-    required String role,
-    required String department,
-    int? semester,
-    String? section,
-    String? subject,
-  }) {
-    final normalizedEmail = email.trim().toLowerCase();
-    final exists =
-        _users.any((u) => u.email.toLowerCase() == normalizedEmail);
-    if (exists) {
-      throw ArgumentError('This email is already registered. Try logging in.');
-    }
-
-    final user = UserModel(
-      id: _nextId('usr'),
-      name: name.trim(),
-      email: normalizedEmail,
-      password: password,
-      role: role,
-      department: department,
-      semester: semester,
-      section: section,
-      subject: subject,
-    );
-    _users.add(user);
-    _currentUser = user;
-    notifyListeners();
-    return user;
-  }
-
   void updateCurrentUser({
     String? name,
     String? department,
