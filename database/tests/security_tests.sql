@@ -98,6 +98,11 @@ SELECT t('student cannot read raw quiz answer key','3','select count(*)::text fr
 SELECT t('enrolled student receives sanitized quiz','3',$q$select count(*)::text from get_student_quizzes() as q(value) where value->>'id'='q1' and not (value->'questions'->0 ? 'correctIndex')$q$,'1');
 SELECT t('unenrolled student cannot fetch quiz','4',$q$select count(*)::text from get_student_quizzes() as q(value) where value->>'id'='q1'$q$,'0');
 SELECT t('student cannot directly insert a forged quiz score','3',$q$insert into quiz_results(id,quiz_id,student_id,score,total) values('forged','q1',auth.uid()::text,999,1) returning id$q$,'ERR');
+SELECT t('rejects an answer index above the available options','3',$q$select submit_quiz_answers('q1','[2]'::jsonb)->>'score'$q$,'ERR');
+SELECT t('rejects an answer index below the unanswered sentinel','3',$q$select submit_quiz_answers('q1','[-2]'::jsonb)->>'score'$q$,'ERR');
+SELECT t('rejects non-integer answer indexes','3',$q$select submit_quiz_answers('q1','[1.5]'::jsonb)->>'score'$q$,'ERR');
+SELECT t('rejects an answer list with the wrong length','3',$q$select submit_quiz_answers('q1','[]'::jsonb)->>'score'$q$,'ERR');
+SELECT t('invalid attempts do not create a quiz result','3',$q$select count(*)::text from quiz_results where quiz_id='q1' and student_id=auth.uid()::text$q$,'0');
 SELECT t('server grades submitted answers','3',$q$select submit_quiz_answers('q1','[1]'::jsonb)->>'score'$q$,'1');
 SELECT t('server prevents duplicate quiz submission','3',$q$select submit_quiz_answers('q1','[1]'::jsonb)->>'score'$q$,'ERR');
 SELECT t('student cannot change a stored quiz score','3',$q$update quiz_results set score=999 where quiz_id='q1' and student_id=auth.uid()::text returning score::text$q$,null);
@@ -118,5 +123,7 @@ SELECT t('other teacher cannot download another course material','5',$q$select c
 SELECT t('other teacher cannot create quiz for this course','5',$q$insert into quizzes(id,title,course_id,teacher_id,questions) values('forged-q','Forged','c1',auth.uid()::text,'[]'::jsonb) returning id$q$,'ERR');
 SELECT t('other teacher cannot create note for this course','5',$q$insert into notes(id,title,course_id,teacher_id) values('forged-note','Forged','c1',auth.uid()::text) returning id$q$,'ERR');
 SELECT t('other teacher cannot update another course quiz','5',$q$update quizzes set title='changed' where id='q1' returning id$q$,null);
+SELECT t('other teacher cannot delete another course quiz','5',$q$delete from quizzes where id='q1' returning id$q$,null);
+SELECT t('student cannot delete a course quiz','3',$q$delete from quizzes where id='q1' returning id$q$,null);
 SELECT t('other teacher cannot update another course note','5',$q$update notes set title='changed' where id='note-c1' returning id$q$,null);
 SELECT t('other teacher cannot delete another course note','5',$q$delete from notes where id='note-c1' returning id$q$,null);
