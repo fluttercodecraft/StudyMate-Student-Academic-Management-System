@@ -160,13 +160,12 @@ class AuthService {
     }
   }
 
-  /// Sign out
+  /// Sign out and let failures reach the caller.
+  ///
+  /// Callers must not clear local user state or navigate away unless Supabase
+  /// confirms that the remote session was signed out.
   Future<void> signOut() async {
-    try {
-      await _client.auth.signOut();
-    } catch (e) {
-      debugPrint('Sign out failed: ${e.runtimeType}');
-    }
+    await _client.auth.signOut();
   }
 
   /// Send password reset email
