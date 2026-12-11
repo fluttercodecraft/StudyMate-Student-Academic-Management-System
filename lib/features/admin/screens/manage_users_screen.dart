@@ -42,24 +42,9 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
   Future<void> _confirmDelete(UserModel user) async {
     UiHelper.showSnackBar(
       context,
-      'User deletion is disabled until a server-side administrator workflow is connected.',
+      'User deletion is disabled until a secure server-side administrator workflow is connected.',
       isSuccess: false,
     );
-    return;
-    final ok = await UiHelper.confirmDialog(
-      context,
-      title: 'Delete User?',
-      message: 'Remove "${user.name}" (${user.email}) from StudyMate?',
-      confirmLabel: 'Delete',
-      isDestructive: true,
-    );
-    if (!ok || !mounted) return;
-    try {
-      _store.deleteUser(user.id);
-      UiHelper.showSnackBar(context, '${user.name} removed.', isSuccess: true);
-    } catch (e) {
-      UiHelper.showSnackBar(context, '$e', isSuccess: false);
-    }
   }
 
   @override
