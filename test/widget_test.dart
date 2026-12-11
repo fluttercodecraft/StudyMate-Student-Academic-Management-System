@@ -6,6 +6,10 @@ import 'package:study_mate/main.dart';
 import 'package:study_mate/features/splash/splash_screen.dart';
 
 void main() {
+  // Initialize the test binding before registering plugin mocks or creating
+  // Supabase Auth's local storage. setUpAll runs before the first testWidget.
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   setUpAll(() async {
     // Supabase Auth uses SharedPreferences for local session storage.
     // Provide the plugin's in-memory implementation in widget tests.
