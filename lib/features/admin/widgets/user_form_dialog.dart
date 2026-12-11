@@ -15,6 +15,28 @@ Future<void> showUserFormDialog(
   String defaultRole = AppConstants.roleStudent,
 }) async {
   final isEditing = existing != null;
+
+  // The previous implementation created local-only accounts with a shared
+  // password. Keep this screen fail-closed until the server-side invitation
+  // and administrator profile-management endpoints are connected.
+  await showDialog<void>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Secure user management unavailable'),
+      content: const Text(
+        'Creating or editing accounts is temporarily disabled. '
+        'StudyMate must use a verified server-side administrator workflow; '
+        'no local or default-password account will be created.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
+  );
+  return;
   final nameCtrl = TextEditingController(text: existing?.name ?? '');
   final emailCtrl = TextEditingController(text: existing?.email ?? '');
   final subjectCtrl = TextEditingController(text: existing?.subject ?? '');
