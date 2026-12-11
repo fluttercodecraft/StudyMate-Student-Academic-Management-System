@@ -340,6 +340,27 @@ class AppDataStore extends ChangeNotifier {
   // Authentication (Frontend Demo + Local Session)
   // ---------------------------------------------------------------------------
 
+  /// Activates a Supabase-authenticated identity and clears seeded demo data.
+  /// Academic records remain unavailable until their screens are connected to
+  /// Supabase; never mix a real user's session with demo records.
+  void setAuthenticatedUser(UserModel user) {
+    _users
+      ..clear()
+      ..add(user);
+    _courses.clear();
+    _assignments.clear();
+    _submissions.clear();
+    _quizzes.clear();
+    _quizResults.clear();
+    _notes.clear();
+    _classes.clear();
+    _attendanceRecords.clear();
+    _markSheets.clear();
+    _notifications.clear();
+    _currentUser = user;
+    notifyListeners();
+  }
+
   UserModel loginAsDemoStudent() {
     _currentUser = _users.firstWhere((u) => u.isStudent);
     notifyListeners();
