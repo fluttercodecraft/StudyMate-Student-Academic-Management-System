@@ -146,10 +146,10 @@ class AuthService {
         'role': role,
         'userData': profile,
       };
-    } on AuthException catch (e) {
+    } on AuthException {
       return {
         'success': false,
-        'error': e.message,
+        'error': 'Unable to sign in. Please check your credentials and try again.',
       };
     } catch (e) {
       debugPrint('Sign in failed: ${e.runtimeType}');
@@ -165,7 +165,7 @@ class AuthService {
     try {
       await _client.auth.signOut();
     } catch (e) {
-      debugPrint('Sign out error: $e');
+      debugPrint('Sign out failed: ${e.runtimeType}');
     }
   }
 
@@ -177,10 +177,10 @@ class AuthService {
         'success': true,
         'message': 'Password reset instructions have been sent to your email.',
       };
-    } on AuthException catch (e) {
+    } on AuthException {
       return {
         'success': false,
-        'error': e.message,
+        'error': 'Unable to send password reset email. Please try again.',
       };
     } catch (e) {
       debugPrint('Password reset failed: ${e.runtimeType}');
