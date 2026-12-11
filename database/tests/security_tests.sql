@@ -115,3 +115,8 @@ SELECT t('other teacher cannot read course notes','5',$q$select count(*)::text f
 SELECT t('enrolled student can download linked study material','3',$q$select count(*)::text from storage.objects where bucket_id='study-materials' and name like '%lecture.pdf'$q$,'1');
 SELECT t('unenrolled student cannot download study material','4',$q$select count(*)::text from storage.objects where bucket_id='study-materials' and name like '%lecture.pdf'$q$,'0');
 SELECT t('other teacher cannot download another course material','5',$q$select count(*)::text from storage.objects where bucket_id='study-materials' and name like '%lecture.pdf'$q$,'0');
+SELECT t('other teacher cannot create quiz for this course','5',$q$insert into quizzes(id,title,course_id,teacher_id,questions) values('forged-q','Forged','c1',auth.uid()::text,'[]'::jsonb) returning id$q$,'ERR');
+SELECT t('other teacher cannot create note for this course','5',$q$insert into notes(id,title,course_id,teacher_id) values('forged-note','Forged','c1',auth.uid()::text) returning id$q$,'ERR');
+SELECT t('other teacher cannot update another course quiz','5',$q$update quizzes set title='changed' where id='q1' returning id$q$,null);
+SELECT t('other teacher cannot update another course note','5',$q$update notes set title='changed' where id='note-c1' returning id$q$,null);
+SELECT t('other teacher cannot delete another course note','5',$q$delete from notes where id='note-c1' returning id$q$,null);
