@@ -154,7 +154,7 @@ BEGIN
         JOIN jsonb_array_elements(p_answers)
              WITH ORDINALITY AS answer(value, ordinality)
           USING (ordinality)
-        WHERE (answer.value::text)::integer < 0
+        WHERE (answer.value::text)::integer < -1
            OR (answer.value::text)::integer >=
               jsonb_array_length(COALESCE(question.value->'options', '[]'::jsonb))
     ) THEN
