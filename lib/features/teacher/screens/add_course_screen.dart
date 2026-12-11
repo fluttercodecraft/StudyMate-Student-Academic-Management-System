@@ -5,7 +5,7 @@ import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
 import 'package:study_mate/data/dummy_data.dart';
-import 'package:study_mate/services/course_service.dart';
+import 'package:study_mate/Services/course_service.dart';
 
 class AddCourseScreen extends StatefulWidget {
   const AddCourseScreen({super.key});
