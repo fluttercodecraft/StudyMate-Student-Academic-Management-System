@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:study_mate/Services/auth_service.dart';
 import 'package:study_mate/core/constants/app_constants.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
@@ -20,8 +21,10 @@ class AdminDashboardScreen extends StatelessWidget {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
-  void _logout(BuildContext context) {
+  Future<void> _logout(BuildContext context) async {
+    await AuthService().signOut();
     AppDataStore.instance.logout();
+    if (!context.mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const LoginScreen()),
