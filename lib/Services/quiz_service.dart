@@ -29,7 +29,7 @@ class QuizService {
       courseId: (row['course_id'] ?? row['courseId'] ?? '').toString(),
       courseName: (row['course_name'] ?? row['courseName'] ?? '').toString(),
       date: DateTime.tryParse(row['date']?.toString() ?? '') ?? DateTime.now(),
-      durationMinutes: (row['duration_minutes'] ?? row['durationMinutes'] ?? 15) as int,
+      durationMinutes: ((row['duration_minutes'] ?? row['durationMinutes'] ?? 15) as num).toInt(),
       teacherId: (row['teacher_id'] ?? row['teacherId'] ?? '').toString(),
       createdAt: DateTime.tryParse(
             (row['created_at'] ?? row['createdAt'] ?? '').toString(),
