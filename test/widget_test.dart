@@ -1,11 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
 import 'package:study_mate/main.dart';
 import 'package:study_mate/features/splash/splash_screen.dart';
 
 void main() {
   setUpAll(() async {
+    // Supabase Auth uses SharedPreferences for local session storage.
+    // Provide the plugin's in-memory implementation in widget tests.
+    SharedPreferences.setMockInitialValues({});
     await Supabase.initialize(
       url: 'https://example.supabase.co',
       publishableKey: 'test-publishable-key',
