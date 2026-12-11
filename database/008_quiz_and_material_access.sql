@@ -263,4 +263,213 @@ USING (
     )
 );
 
+
+-- Tighten teacher management further: a teacher must own the referenced course,
+-- not merely supply their own teacher_id on a row.
+DROP POLICY IF EXISTS "Teachers create own notes or Admins" ON public.notes;
+DROP POLICY IF EXISTS "Teachers update own notes or Admins" ON public.notes;
+DROP POLICY IF EXISTS "Teachers delete own notes or Admins" ON public.notes;
+CREATE POLICY "Teachers create notes for own courses or Admins"
+ON public.notes FOR INSERT TO authenticated
+WITH CHECK (
+    public.is_admin()
+    OR (
+        public.current_user_role() = 'teacher'
+        AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
+        AND EXISTS (
+            SELECT 1 FROM public.courses c
+            WHERE c.id = COALESCE(notes.course_id, notes."courseId")
+              AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+        )
+    )
+);
+CREATE POLICY "Teachers update notes for own courses or Admins"
+ON public.notes FOR UPDATE TO authenticated
+USING (
+    public.is_admin()
+    OR (
+        public.current_user_role() = 'teacher'
+        AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
+        AND EXISTS (
+            SELECT 1 FROM public.courses c
+            WHERE c.id = COALESCE(notes.course_id, notes."courseId")
+              AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+        )
+    )
+)
+WITH CHECK (
+    public.is_admin()
+    OR (
+        public.current_user_role() = 'teacher'
+        AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
+        AND EXISTS (
+            SELECT 1 FROM public.courses c
+            WHERE c.id = COALESCE(notes.course_id, notes."courseId")
+              AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+        )
+    )
+);
+CREATE POLICY "Teachers delete notes for own courses or Admins"
+ON public.notes FOR DELETE TO authenticated
+USING (
+    public.is_admin()
+    OR (
+        public.current_user_role() = 'teacher'
+        AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
+        AND EXISTS (
+            SELECT 1 FROM public.courses c
+            WHERE c.id = COALESCE(notes.course_id, notes."courseId")
+              AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+        )
+    )
+);
+
+DROP POLICY IF EXISTS "Quizzes visible to course staff only" ON public.quizzes;
+DROP POLICY IF EXISTS "Teachers create own quizzes or Admins" ON public.quizzes;
+DROP POLICY IF EXISTS "Teachers update own quizzes or Admins" ON public.quizzes;
+DROP POLICY IF EXISTS "Teachers delete own quizzes or Admins" ON public.quizzes;
+CREATE POLICY "Quizzes visible to course staff only"
+ON public.quizzes FOR SELECT TO authenticated
+USING (
+    public.is_active_authenticated()
+    AND (
+        public.is_admin()
+        OR (
+            public.current_user_role() = 'teacher'
+            AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
+            AND EXISTS (
+                SELECT 1 FROM public.courses c
+                WHERE c.id = COALESCE(quizzes.course_id, quizzes."courseId")
+                  AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+            )
+        )
+    )
+);
+CREATE POLICY "Teachers create quizzes for own courses or Admins"
+ON public.quizzes FOR INSERT TO authenticated
+WITH CHECK (
+    public.is_admin()
+    OR (
+        public.current_user_role() = 'teacher'
+        AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
+        AND EXISTS (
+            SELECT 1 FROM public.courses c
+            WHERE c.id = COALESCE(quizzes.course_id, quizzes."courseId")
+              AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+        )
+    )
+);
+CREATE POLICY "Teachers update quizzes for own courses or Admins"
+ON public.quizzes FOR UPDATE TO authenticated
+USING (
+    public.is_admin()
+    OR (
+        public.current_user_role() = 'teacher'
+        AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
+        AND EXISTS (
+            SELECT 1 FROM public.courses c
+            WHERE c.id = COALESCE(quizzes.course_id, quizzes."courseId")
+              AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+        )
+    )
+)
+WITH CHECK (
+    public.is_admin()
+    OR (
+        public.current_user_role() = 'teacher'
+        AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
+        AND EXISTS (
+            SELECT 1 FROM public.courses c
+            WHERE c.id = COALESCE(quizzes.course_id, quizzes."courseId")
+              AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+        )
+    )
+);
+CREATE POLICY "Teachers delete quizzes for own courses or Admins"
+ON public.quizzes FOR DELETE TO authenticated
+USING (
+    public.is_admin()
+    OR (
+        public.current_user_role() = 'teacher'
+        AND COALESCE(teacher_id, "teacherId") = auth.uid()::text
+        AND EXISTS (
+            SELECT 1 FROM public.courses c
+            WHERE c.id = COALESCE(quizzes.course_id, quizzes."courseId")
+              AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+        )
+    )
+);
+
+-- Teacher access to results is limited by both quiz ownership and course ownership.
+DROP POLICY IF EXISTS "Quiz results scoped read" ON public.quiz_results;
+DROP POLICY IF EXISTS "Teachers and Admins update quiz results" ON public.quiz_results;
+DROP POLICY IF EXISTS "Teachers and Admins delete quiz results" ON public.quiz_results;
+CREATE POLICY "Quiz results scoped read"
+ON public.quiz_results FOR SELECT TO authenticated
+USING (
+    public.is_admin()
+    OR COALESCE(student_id, "studentId") = auth.uid()::text
+    OR (
+        public.current_user_role() = 'teacher'
+        AND EXISTS (
+            SELECT 1
+            FROM public.quizzes q
+            JOIN public.courses c
+              ON c.id = COALESCE(q.course_id, q."courseId")
+            WHERE q.id = COALESCE(quiz_results.quiz_id, quiz_results."quizId")
+              AND COALESCE(q.teacher_id, q."teacherId") = auth.uid()::text
+              AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+        )
+    )
+);
+CREATE POLICY "Teachers and Admins update quiz results"
+ON public.quiz_results FOR UPDATE TO authenticated
+USING (
+    public.is_admin()
+    OR (
+        public.current_user_role() = 'teacher'
+        AND EXISTS (
+            SELECT 1
+            FROM public.quizzes q
+            JOIN public.courses c
+              ON c.id = COALESCE(q.course_id, q."courseId")
+            WHERE q.id = COALESCE(quiz_results.quiz_id, quiz_results."quizId")
+              AND COALESCE(q.teacher_id, q."teacherId") = auth.uid()::text
+              AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+        )
+    )
+)
+WITH CHECK (
+    public.is_admin()
+    OR (
+        public.current_user_role() = 'teacher'
+        AND EXISTS (
+            SELECT 1
+            FROM public.quizzes q
+            JOIN public.courses c
+              ON c.id = COALESCE(q.course_id, q."courseId")
+            WHERE q.id = COALESCE(quiz_results.quiz_id, quiz_results."quizId")
+              AND COALESCE(q.teacher_id, q."teacherId") = auth.uid()::text
+              AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+        )
+    )
+);
+CREATE POLICY "Teachers and Admins delete quiz results"
+ON public.quiz_results FOR DELETE TO authenticated
+USING (
+    public.is_admin()
+    OR (
+        public.current_user_role() = 'teacher'
+        AND EXISTS (
+            SELECT 1
+            FROM public.quizzes q
+            JOIN public.courses c
+              ON c.id = COALESCE(q.course_id, q."courseId")
+            WHERE q.id = COALESCE(quiz_results.quiz_id, quiz_results."quizId")
+              AND COALESCE(q.teacher_id, q."teacherId") = auth.uid()::text
+              AND COALESCE(c.teacher_id, c."teacherId") = auth.uid()::text
+        )
+    )
+);
+
 COMMIT;
