@@ -18,7 +18,7 @@ class UserModel {
     required this.id,
     required this.name,
     required this.email,
-    this.password = '123456',
+    this.password = '',
     required this.role,
     this.department,
     this.semester,
