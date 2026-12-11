@@ -73,7 +73,7 @@ class AuthService {
     } on AuthException catch (e) {
       return {
         'success': false,
-        'error': e.message,
+        'error': 'Unable to complete the request. Please check your details and try again.',
       };
     } catch (e) {
       debugPrint('Sign up failed: ${e.runtimeType}');
