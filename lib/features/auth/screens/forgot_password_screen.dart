@@ -4,7 +4,7 @@ import 'package:study_mate/core/utils/ui_helper.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
-import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/Services/auth_service.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -18,35 +18,25 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _emailController = TextEditingController();
 
   bool _isLoading = false;
+  final AuthService _authService = AuthService();
 
   Future<void> _resetPassword() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isLoading = true);
-    await Future<void>.delayed(const Duration(milliseconds: 200));
-
-    final email = _emailController.text.trim().toLowerCase();
-    final exists =
-        AppDataStore.instance.users.any((u) => u.email.toLowerCase() == email);
+    final result = await _authService.resetPassword(
+      _emailController.text.trim().toLowerCase(),
+    );
 
     if (!mounted) return;
     setState(() => _isLoading = false);
-
-    if (!exists) {
-      UiHelper.showSnackBar(
-        context,
-        'No account registered with this email.',
-        isSuccess: false,
-      );
-      return;
-    }
-
     UiHelper.showSnackBar(
       context,
-      'Demo reset simulated for $email (frontend mode).',
-      isSuccess: true,
+      result['message']?.toString() ??
+          'If the account exists, password reset instructions will be sent.',
+      isSuccess: result['success'] == true,
     );
-    Navigator.pop(context);
+    if (result['success'] == true) Navigator.pop(context);
   }
 
   @override
