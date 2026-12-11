@@ -153,7 +153,7 @@ Future<void> showUserFormDialog(
                     'usr_${DateTime.now().microsecondsSinceEpoch}',
                 name: nameCtrl.text.trim(),
                 email: emailCtrl.text.trim().toLowerCase(),
-                password: existing?.password ?? '123456',
+                password: existing?.password ?? '',
                 role: role,
                 department: role == AppConstants.roleAdmin
                     ? 'Administration'
