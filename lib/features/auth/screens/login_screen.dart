@@ -6,6 +6,8 @@ import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
 import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/Services/auth_service.dart';
+import 'package:study_mate/models/user_model.dart';
 import 'package:study_mate/features/admin/screens/admin_dashboard_screen.dart';
 import 'package:study_mate/features/auth/screens/forgot_password_screen.dart';
 import 'package:study_mate/features/auth/screens/register_screen.dart';
@@ -26,6 +28,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _passwordVisible = false;
   bool _loading = false;
+  final AuthService _authService = AuthService();
 
   @override
   void dispose() {
@@ -40,23 +43,36 @@ class _LoginScreenState extends State<LoginScreen> {
     FocusScope.of(context).unfocus();
     setState(() => _loading = true);
 
-    await Future<void>.delayed(const Duration(milliseconds: 150));
-    final email = _emailController.text.trim().toLowerCase();
-    final password = _passwordController.text;
-
-    final user = AppDataStore.instance.loginWithCredentials(email, password);
+    final result = await _authService.signIn(
+      email: _emailController.text.trim().toLowerCase(),
+      password: _passwordController.text,
+    );
     if (!mounted) return;
     setState(() => _loading = false);
 
-    if (user == null) {
+    if (result['success'] != true) {
       UiHelper.showSnackBar(
         context,
-        'Invalid email or password. Use demo login below or register an account.',
+        result['error']?.toString() ?? 'Unable to sign in. Please try again.',
         isSuccess: false,
       );
       return;
     }
 
+    final profile = Map<String, dynamic>.from(result['userData'] as Map);
+    final authUser = result['user'] as dynamic;
+    final user = UserModel(
+      id: authUser.id.toString(),
+      name: (profile['name'] ?? 'StudyMate User').toString(),
+      email: (profile['email'] ?? authUser.email ?? '').toString(),
+      password: '',
+      role: result['role'].toString(),
+      department: profile['department']?.toString(),
+      semester: int.tryParse(profile['semester']?.toString() ?? ''),
+      section: profile['section']?.toString(),
+      subject: profile['subject']?.toString(),
+    );
+    AppDataStore.instance.setAuthenticatedUser(user);
     _navigateForRole(user.role);
   }
 
