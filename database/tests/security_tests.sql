@@ -84,3 +84,34 @@ SELECT t('invalid role value rejected','1',$q$insert into profiles(id,name,email
 SELECT t('SQL-looking text is stored as plain data','2',$q$insert into courses(id,"courseName","courseCode","teacherId") values('c2','x''; drop table courses;--','C2',auth.uid()::text) returning id$q$,'c2');
 SELECT t('...and the courses table still exists with both rows','2','select count(*)::text from courses','2');
 SELECT t('submitted_at cannot be forged','3',$q$update assignment_submissions set submission_text='v2', submitted_at='2001-01-01' where id='s1' returning (submitted_at > now()-interval '1 min')::text$q$,'true');
+
+\echo === 13. quiz answer privacy and server-side grading
+INSERT INTO public.enrollments(id, "courseId", "studentId")
+VALUES ('enroll-student-a-c1','c1','00000000-0000-0000-0000-000000000003');
+UPDATE public.quizzes
+SET date = (now() - interval '1 hour')::text,
+    questions = '[{"question":"2 + 2?","options":["3","4"],"correctIndex":1}]'::jsonb,
+    "questionCount" = 1,
+    question_count = 1
+WHERE id = 'q1';
+SELECT t('student cannot read raw quiz answer key','3','select count(*)::text from quizzes where id=''q1''','0');
+SELECT t('enrolled student receives sanitized quiz','3',$q$select count(*)::text from get_student_quizzes() as q(value) where value->>'id'='q1' and not (value->'questions'->0 ? 'correctIndex')$q$,'1');
+SELECT t('unenrolled student cannot fetch quiz','4',$q$select count(*)::text from get_student_quizzes() as q(value) where value->>'id'='q1'$q$,'0');
+SELECT t('student cannot directly insert a forged quiz score','3',$q$insert into quiz_results(id,quiz_id,student_id,score,total) values('forged','q1',auth.uid()::text,999,1) returning id$q$,'ERR');
+SELECT t('server grades submitted answers','3',$q$select submit_quiz_answers('q1','[1]'::jsonb)->>'score'$q$,'1');
+SELECT t('server prevents duplicate quiz submission','3',$q$select submit_quiz_answers('q1','[1]'::jsonb)->>'score'$q$,'ERR');
+SELECT t('student cannot change a stored quiz score','3',$q$update quiz_results set score=999 where quiz_id='q1' and student_id=auth.uid()::text returning score::text$q$,null);
+\echo === 14. course-scoped study materials
+INSERT INTO public.notes(id,title,course_id,teacher_id,file_url)
+VALUES ('note-c1','Course 1 notes','c1','00000000-0000-0000-0000-000000000002',
+        'https://example.supabase.co/storage/v1/object/sign/study-materials/00000000-0000-0000-0000-000000000002/lecture.pdf?token=test');
+INSERT INTO storage.objects(bucket_id,name,owner)
+VALUES ('study-materials','00000000-0000-0000-0000-000000000002/lecture.pdf',
+        '00000000-0000-0000-0000-000000000002');
+SELECT t('enrolled student can read course notes','3',$q$select count(*)::text from notes where id='note-c1'$q$,'1');
+SELECT t('unenrolled student cannot read course notes','4',$q$select count(*)::text from notes where id='note-c1'$q$,'0');
+SELECT t('owning teacher can read course notes','2',$q$select count(*)::text from notes where id='note-c1'$q$,'1');
+SELECT t('other teacher cannot read course notes','5',$q$select count(*)::text from notes where id='note-c1'$q$,'0');
+SELECT t('enrolled student can download linked study material','3',$q$select count(*)::text from storage.objects where bucket_id='study-materials' and name like '%lecture.pdf'$q$,'1');
+SELECT t('unenrolled student cannot download study material','4',$q$select count(*)::text from storage.objects where bucket_id='study-materials' and name like '%lecture.pdf'$q$,'0');
+SELECT t('other teacher cannot download another course material','5',$q$select count(*)::text from storage.objects where bucket_id='study-materials' and name like '%lecture.pdf'$q$,'0');
