@@ -14,6 +14,7 @@ for f in 001_schema 002_functions 003_rls_policies 004_storage_policies 005_seed
 [ $DRIFT = 1 ] && $P -f tests/live_drift.sql
 $P -f 006_qa_alignment_and_rls_hardening.sql
 [ $SKIP007 = 0 ] && $P -f 007_security_hardening.sql
+[ $SKIP007 = 0 ] && $P -f 008_quiz_and_material_access.sql
 out=$(psql -q -d "$DB" -f tests/security_tests.sql 2>&1)
 echo "$out" | grep -v '^$'
 echo "$out" | grep -q FAIL && { echo "SECURITY TESTS FAILED"; exit 1; }
