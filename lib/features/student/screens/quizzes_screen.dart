@@ -1,54 +1,87 @@
 import 'package:flutter/material.dart';
+import 'package:study_mate/Services/quiz_service.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/date_formatter.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
 import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
 import 'package:study_mate/core/widgets/quiz_card.dart';
-import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/features/student/screens/quiz_play_screen.dart';
 import 'package:study_mate/models/quiz.dart';
 
-class QuizzesScreen extends StatelessWidget {
+class QuizzesScreen extends StatefulWidget {
   const QuizzesScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final store = AppDataStore.instance;
+  State<QuizzesScreen> createState() => _QuizzesScreenState();
+}
 
+class _QuizzesScreenState extends State<QuizzesScreen> {
+  final QuizService _quizService = QuizService();
+  late Future<({List<QuizModel> quizzes, Map<String, QuizResultModel> results})>
+      _quizzesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _quizzesFuture = _quizService.loadStudentQuizzes();
+  }
+
+  Future<void> _refresh() async {
+    final next = _quizService.loadStudentQuizzes();
+    setState(() => _quizzesFuture = next);
+    await next;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: Column(
         children: [
           const AppGradientHeader(title: 'Quizzes'),
           Expanded(
-            child: AnimatedBuilder(
-              animation: store,
-              builder: (context, _) {
-                final user = store.currentUser;
-                if (user == null) {
-                  return const Center(child: Text('Please log in again.'));
+            child: FutureBuilder<
+                ({List<QuizModel> quizzes, Map<String, QuizResultModel> results})>(
+              future: _quizzesFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
                 }
-
-                final quizzes = List<QuizModel>.from(store.quizzes)
-                  ..sort((a, b) => b.date.compareTo(a.date));
-
+                if (snapshot.hasError) {
+                  return const EmptyState(
+                    icon: Icons.lock_outline_rounded,
+                    title: 'Quizzes unavailable',
+                    message:
+                        'Sign in with an approved account and check your course enrollment.',
+                  );
+                }
+                final data = snapshot.data;
+                final quizzes = data?.quizzes ?? const <QuizModel>[];
+                final results =
+                    data?.results ?? const <String, QuizResultModel>{};
                 if (quizzes.isEmpty) {
                   return const EmptyState(
                     icon: Icons.quiz_rounded,
                     title: 'No quizzes yet',
-                    message: 'Quizzes from your teachers will appear here.',
+                    message:
+                        'Quizzes for courses you are enrolled in will appear here.',
                   );
                 }
-
-                return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(18, 20, 18, 30),
-                  itemCount: quizzes.length,
-                  itemBuilder: (context, index) {
-                    final q = quizzes[index];
-                    final mine = store.getQuizResult(q.id, user.id);
-                    return _buildQuizItem(context, q, mine);
-                  },
+                return RefreshIndicator(
+                  onRefresh: _refresh,
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(18, 20, 18, 30),
+                    itemCount: quizzes.length,
+                    itemBuilder: (context, index) {
+                      final quiz = quizzes[index];
+                      return _buildQuizItem(
+                        context,
+                        quiz,
+                        results[quiz.id],
+                      );
+                    },
+                  ),
                 );
               },
             ),
@@ -111,7 +144,7 @@ class QuizzesScreen extends StatelessWidget {
           ),
         ),
       ),
-      onTap: () {
+      onTap: () async {
         if (mine != null) {
           UiHelper.showSnackBar(
             context,
@@ -123,10 +156,11 @@ class QuizzesScreen extends StatelessWidget {
             'This quiz opens on ${DateFormatter.shortDateWithTime(context, date)}.',
           );
         } else {
-          Navigator.push(
+          await Navigator.push(
             context,
             MaterialPageRoute(builder: (_) => QuizPlayScreen(quiz: q)),
           );
+          if (mounted) await _refresh();
         }
       },
     );
