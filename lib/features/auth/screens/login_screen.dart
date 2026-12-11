@@ -65,7 +65,6 @@ class _LoginScreenState extends State<LoginScreen> {
       id: authUser.id.toString(),
       name: (profile['name'] ?? 'StudyMate User').toString(),
       email: (profile['email'] ?? authUser.email ?? '').toString(),
-      password: '',
       role: result['role'].toString(),
       department: profile['department']?.toString(),
       semester: int.tryParse(profile['semester']?.toString() ?? ''),
