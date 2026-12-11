@@ -23,15 +23,23 @@
 
 ## Database test results
 
-The security test suite currently contains **64 checks**. The latest completed database-security job passed on both:
+The security test suite now contains **71 checks** (seven new quiz regression cases were added for invalid indexes, malformed answer counts, no-result-on-invalid-attempt behavior, and unauthorized quiz deletion). The earlier completed database-security job passed on both:
 - A fresh PostgreSQL test database applying migrations 001–008.
 - A PostgreSQL drift fixture representing the known live-project differences.
 
-These tests are not a live Supabase migration test. They do not prove that the live project has been changed or secured.
+The seven added cases are awaiting the current CI run; do not count them as passed until that run completes. These tests are not a live Supabase migration test. They do not prove that the live project has been changed or secured.
 
 ## Important live-project status
 
-The live project was not modified. The previously observed permissive policies, public buckets, and signup/database issues therefore remain live until the approved migrations are applied. Do not assume the branch fixes are protecting current users yet.
+The live project was not modified. A fresh read-only inspection on 2026-12-11 confirmed:
+
+- The live `quizzes` and `quiz_results` tables contain both snake_case and camelCase compatibility columns. The Flutter query fields `quiz_id`, `student_id`, and `submitted_at` exist, so this specific naming concern is not a confirmed schema mismatch.
+- The live `quizzes` table still has permissive authenticated SELECT and ALL policies, including policies with `USING (true)` / `WITH CHECK (true)`.
+- The live `quiz_results` table still permits students to insert their own rows directly and has an UPDATE policy that allows a student to target rows using their student ID. The live policy set is therefore not yet protected by the branch's server-side grading design.
+- The live project did not expose the branch's `get_student_quizzes()` or `submit_quiz_answers(text, jsonb)` RPC functions at the time of inspection.
+- The live schema has indexes on legacy camelCase quiz/result columns, but no unique quiz/student attempt constraint was found in the inspected indexes. Migration 008 currently relies on its transaction-scoped advisory lock to serialize duplicate submissions.
+
+Do not assume the branch fixes are protecting current users yet. The live quiz security findings remain until migrations are separately backed up, reconciled, approved, and applied.
 
 Before any production migration:
 1. Back up the Supabase project.
