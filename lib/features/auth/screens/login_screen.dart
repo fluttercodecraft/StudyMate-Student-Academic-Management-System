@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:study_mate/core/theme/app_colors.dart';
 import 'package:study_mate/core/utils/ui_helper.dart';
@@ -60,6 +61,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _loginDemo(String role) {
+    // Demo accounts skip real authentication, so they never exist in release builds.
+    if (!kDebugMode) return;
     final store = AppDataStore.instance;
     final user = switch (role) {
       'teacher' => store.loginAsDemoTeacher(),
@@ -253,7 +256,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    if (kDebugMode) const SizedBox(height: 18),
+                    if (kDebugMode)
                     AppCard(
                       padding: const EdgeInsets.all(18),
                       borderRadius: 20,

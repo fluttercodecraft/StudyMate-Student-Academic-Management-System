@@ -9,6 +9,23 @@ class AuthService {
   String? get currentUserId => _client.auth.currentUser?.id;
   Stream<AuthState> get authStateChanges => _client.auth.onAuthStateChange;
 
+  /// Roles a person may pick for themselves at sign-up. Administrator is never
+  /// self-assignable; the database enforces this too, this just avoids sending it.
+  static const Set<String> _selfServiceRoles = {'student', 'teacher'};
+
+  /// Profile fields a user may change on their own profile.
+  static const Set<String> _editableProfileFields = {
+    'name',
+    'department',
+    'semester',
+    'section',
+    'subject',
+    'profile_image_url',
+    'profileImageUrl',
+    'fcm_token',
+    'fcmToken',
+  };
+
   /// Sign up with email, password, and metadata
   Future<Map<String, dynamic>> signUp({
     required String email,
@@ -20,13 +37,15 @@ class AuthService {
     String? section,
     String? subject,
   }) async {
+    final safeRole =
+        _selfServiceRoles.contains(role.toLowerCase()) ? role.toLowerCase() : 'student';
     try {
       final AuthResponse response = await _client.auth.signUp(
         email: email,
         password: password,
         data: {
           'name': fullName,
-          'role': role,
+          'role': safeRole,
           'department': department,
           'semester': semester,
           'section': section,
@@ -42,23 +61,14 @@ class AuthService {
         };
       }
 
-      // Ensure profile row exists in public.profiles
-      await _client.from('profiles').upsert({
-        'id': user.id,
-        'name': fullName,
-        'email': email,
-        'role': role,
-        'department': department,
-        'semester': semester,
-        'section': section,
-        'subject': subject,
-        'updated_at': DateTime.now().toIso8601String(),
-      });
+      // The profile row is created by the database trigger handle_new_user(),
+      // which decides the role on the server. The client never writes it.
 
       return {
         'success': true,
         'user': user,
-        'role': role,
+        'role': safeRole,
+        'pendingApproval': safeRole == 'teacher',
       };
     } on AuthException catch (e) {
       return {
@@ -66,9 +76,10 @@ class AuthService {
         'error': e.message,
       };
     } catch (e) {
+      debugPrint('Sign up failed: ${e.runtimeType}');
       return {
         'success': false,
-        'error': 'An unexpected error occurred: $e',
+        'error': 'Registration failed. Please try again.',
       };
     }
   }
@@ -108,6 +119,15 @@ class AuthService {
         };
       }
 
+      final isActive = (profile['is_active'] ?? profile['isActive'] ?? true) == true;
+      if (!isActive) {
+        await _client.auth.signOut();
+        return {
+          'success': false,
+          'error': 'Your account is not active yet. Please wait for an administrator to approve it.',
+        };
+      }
+
       final role = profile['role']?.toString().toLowerCase() ?? 'student';
 
       return {
@@ -122,9 +142,10 @@ class AuthService {
         'error': e.message,
       };
     } catch (e) {
+      debugPrint('Sign in failed: ${e.runtimeType}');
       return {
         'success': false,
-        'error': 'An error occurred during login: $e',
+        'error': 'Unable to sign in. Please try again.',
       };
     }
   }
@@ -152,9 +173,10 @@ class AuthService {
         'error': e.message,
       };
     } catch (e) {
+      debugPrint('Password reset failed: ${e.runtimeType}');
       return {
         'success': false,
-        'error': 'Unable to send password reset email: $e',
+        'error': 'Unable to send password reset email. Please try again.',
       };
     }
   }
@@ -171,7 +193,7 @@ class AuthService {
           .maybeSingle();
       return data;
     } catch (e) {
-      debugPrint('Error getting profile: $e');
+      debugPrint('Error getting profile: ${e.runtimeType}');
       return null;
     }
   }
@@ -180,14 +202,20 @@ class AuthService {
   Future<bool> updateProfile(Map<String, dynamic> data) async {
     final uid = currentUserId;
     if (uid == null) return false;
+    // Only whitelisted fields are sent; role, status and email can never be set from the app.
+    final safe = {
+      for (final entry in data.entries)
+        if (_editableProfileFields.contains(entry.key)) entry.key: entry.value,
+    };
+    if (safe.isEmpty) return false;
     try {
       await _client.from('profiles').update({
-        ...data,
+        ...safe,
         'updated_at': DateTime.now().toIso8601String(),
       }).eq('id', uid);
       return true;
     } catch (e) {
-      debugPrint('Error updating profile: $e');
+      debugPrint('Error updating profile: ${e.runtimeType}');
       return false;
     }
   }
