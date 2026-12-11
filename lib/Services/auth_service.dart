@@ -110,16 +110,18 @@ class AuthService {
           .eq('id', user.id)
           .maybeSingle();
 
+      // Fail closed: a valid Auth session without its server-created profile
+      // must never be treated as a student or routed into the application.
       if (profile == null) {
+        await _client.auth.signOut();
         return {
-          'success': true,
-          'user': user,
-          'role': 'student',
-          'userData': {'id': user.id, 'email': user.email, 'role': 'student'},
+          'success': false,
+          'error': 'Your account profile is not ready. Please contact support.',
         };
       }
 
-      final isActive = (profile['is_active'] ?? profile['isActive'] ?? true) == true;
+      final isActive =
+          (profile['is_active'] ?? profile['isActive'] ?? false) == true;
       if (!isActive) {
         await _client.auth.signOut();
         return {
@@ -128,7 +130,15 @@ class AuthService {
         };
       }
 
-      final role = profile['role']?.toString().toLowerCase() ?? 'student';
+      final role = profile['role']?.toString().toLowerCase();
+      const allowedRoles = {'student', 'teacher', 'administrator', 'admin'};
+      if (role == null || !allowedRoles.contains(role)) {
+        await _client.auth.signOut();
+        return {
+          'success': false,
+          'error': 'Your account role is invalid. Please contact support.',
+        };
+      }
 
       return {
         'success': true,
