@@ -8,8 +8,6 @@ import 'package:study_mate/core/widgets/custom_dropdown.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
 import 'package:study_mate/Services/auth_service.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
-import 'package:study_mate/features/student/screens/student_dashboard_screen.dart';
-import 'package:study_mate/features/teacher/screens/teacher_dashboard_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
