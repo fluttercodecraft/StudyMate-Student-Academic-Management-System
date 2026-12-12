@@ -6,10 +6,8 @@ import 'package:study_mate/core/widgets/academic_picker.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_dropdown.dart';
 import 'package:study_mate/core/widgets/custom_text_field.dart';
-import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/Services/auth_service.dart';
 import 'package:study_mate/features/auth/screens/login_screen.dart';
-import 'package:study_mate/features/student/screens/student_dashboard_screen.dart';
-import 'package:study_mate/features/teacher/screens/teacher_dashboard_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -30,6 +28,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isStudent = true;
   bool _obscure = true;
   bool _loading = false;
+  final AuthService _authService = AuthService();
 
   String? _dept;
   int? _sem;
@@ -73,14 +72,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _loading = true);
 
     try {
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-      AppDataStore.instance.registerUser(
-        name: name,
+      final result = await _authService.signUp(
         email: email,
         password: _passCtrl.text,
+        fullName: name,
         role: role,
-        department: _dept!,
-        semester: isStudent ? _sem : null,
+        department: _dept,
+        semester: isStudent ? _sem?.toString() : null,
         section: isStudent ? _section : null,
         subject: !isStudent && _subjectCtrl.text.trim().isNotEmpty
             ? _subjectCtrl.text.trim()
@@ -88,27 +86,39 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
 
       if (!mounted) return;
+      if (result['success'] != true) {
+        UiHelper.showSnackBar(
+          context,
+          result['error']?.toString() ?? 'Registration failed. Please try again.',
+          isSuccess: false,
+        );
+        return;
+      }
+
+      // Require an explicit sign-in after email verification. Never route a
+      // newly registered account directly into a dashboard.
+      await _authService.signOut();
+      if (!mounted) return;
       UiHelper.showSnackBar(
         context,
-        'Account created successfully!',
+        result['pendingApproval'] == true
+            ? 'Teacher registration received. Verify your email and wait for administrator approval.'
+            : 'Registration received. Check your email to verify your account, then sign in.',
         isSuccess: true,
       );
-      await Future.delayed(const Duration(milliseconds: 300));
-      if (!mounted) return;
-
       Navigator.pushAndRemoveUntil(
         context,
-        MaterialPageRoute(
-          builder: (_) => isStudent
-              ? const StudentDashboardScreen()
-              : const TeacherDashboard(),
-        ),
+        MaterialPageRoute(builder: (_) => const LoginScreen()),
         (_) => false,
       );
-    } on ArgumentError catch (e) {
-      if (mounted) UiHelper.showSnackBar(context, e.message.toString());
-    } catch (e) {
-      if (mounted) UiHelper.showSnackBar(context, 'Registration failed: $e');
+    } catch (_) {
+      if (mounted) {
+        UiHelper.showSnackBar(
+          context,
+          'Registration failed. Please try again.',
+          isSuccess: false,
+        );
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }

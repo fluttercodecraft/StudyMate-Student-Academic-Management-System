@@ -6,7 +6,7 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
 import 'package:study_mate/data/dummy_data.dart';
 import 'package:study_mate/navigation/app_routes.dart';
-import 'package:study_mate/services/course_service.dart';
+import 'package:study_mate/Services/course_service.dart';
 
 class MyCoursesScreen extends StatefulWidget {
   const MyCoursesScreen({super.key});

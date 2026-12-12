@@ -340,6 +340,27 @@ class AppDataStore extends ChangeNotifier {
   // Authentication (Frontend Demo + Local Session)
   // ---------------------------------------------------------------------------
 
+  /// Activates a Supabase-authenticated identity and clears seeded demo data.
+  /// Academic records remain unavailable until their screens are connected to
+  /// Supabase; never mix a real user's session with demo records.
+  void setAuthenticatedUser(UserModel user) {
+    _users
+      ..clear()
+      ..add(user);
+    _courses.clear();
+    _assignments.clear();
+    _submissions.clear();
+    _quizzes.clear();
+    _quizResults.clear();
+    _notes.clear();
+    _classes.clear();
+    _attendanceRecords.clear();
+    _markSheets.clear();
+    _notifications.clear();
+    _currentUser = user;
+    notifyListeners();
+  }
+
   UserModel loginAsDemoStudent() {
     _currentUser = _users.firstWhere((u) => u.isStudent);
     notifyListeners();
@@ -356,53 +377,6 @@ class AppDataStore extends ChangeNotifier {
     _currentUser = _users.firstWhere((u) => u.isAdmin);
     notifyListeners();
     return _currentUser!;
-  }
-
-  UserModel? loginWithCredentials(String email, String password) {
-    final normalizedEmail = email.trim().toLowerCase();
-    for (final user in _users) {
-      if (user.email.toLowerCase() == normalizedEmail &&
-          user.password == password) {
-        _currentUser = user;
-        notifyListeners();
-        return user;
-      }
-    }
-    return null;
-  }
-
-  UserModel registerUser({
-    required String name,
-    required String email,
-    required String password,
-    required String role,
-    required String department,
-    int? semester,
-    String? section,
-    String? subject,
-  }) {
-    final normalizedEmail = email.trim().toLowerCase();
-    final exists =
-        _users.any((u) => u.email.toLowerCase() == normalizedEmail);
-    if (exists) {
-      throw ArgumentError('This email is already registered. Try logging in.');
-    }
-
-    final user = UserModel(
-      id: _nextId('usr'),
-      name: name.trim(),
-      email: normalizedEmail,
-      password: password,
-      role: role,
-      department: department,
-      semester: semester,
-      section: section,
-      subject: subject,
-    );
-    _users.add(user);
-    _currentUser = user;
-    notifyListeners();
-    return user;
   }
 
   void updateCurrentUser({

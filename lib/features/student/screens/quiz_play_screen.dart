@@ -6,7 +6,7 @@ import 'package:study_mate/core/widgets/custom_app_bar.dart';
 import 'package:study_mate/core/widgets/custom_button.dart';
 import 'package:study_mate/core/widgets/custom_card.dart';
 import 'package:study_mate/core/widgets/empty_state.dart';
-import 'package:study_mate/data/dummy_data.dart';
+import 'package:study_mate/Services/quiz_service.dart';
 import 'package:study_mate/models/quiz.dart';
 
 /// Timed multiple-choice quiz runner extracted from [QuizzesScreen].
@@ -68,33 +68,27 @@ class _QuizPlayScreenState extends State<QuizPlayScreen> {
     if (_finished || _saving) return;
     _timer?.cancel();
 
-    var score = 0;
-    for (var i = 0; i < _questions.length; i++) {
-      if (_answers[i] != null && _answers[i] == _questions[i].correctIndex) {
-        score++;
-      }
-    }
-
-    setState(() {
-      _score = score;
-      _saving = true;
-    });
-
-    final uid = AppDataStore.instance.currentUser?.id;
-    if (uid != null) {
-      AppDataStore.instance.submitQuizResult(
+    setState(() => _saving = true);
+    try {
+      final result = await QuizService().submitAnswers(
         quizId: widget.quiz.id,
-        studentId: uid,
-        score: score,
-        total: _questions.length,
+        answers: _answers,
+      );
+      if (!mounted) return;
+      setState(() {
+        _score = result.score;
+        _saving = false;
+        _finished = true;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _saving = false);
+      UiHelper.showSnackBar(
+        context,
+        'Your quiz could not be submitted. Please try again.',
+        isSuccess: false,
       );
     }
-
-    if (!mounted) return;
-    setState(() {
-      _saving = false;
-      _finished = true;
-    });
   }
 
   Future<void> _confirmSubmit() async {
